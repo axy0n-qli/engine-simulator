@@ -27,3 +27,6 @@ Then open <http://localhost:5173>. Use `npm run lan` to reach it from a phone on
 | Mute / reset / help | `M` / `R` / `H` |
 
 On a phone, use the on-screen buttons. Slide down on the clutch pedal to release it gradually.
+
+### Warning
+AI used!!!
