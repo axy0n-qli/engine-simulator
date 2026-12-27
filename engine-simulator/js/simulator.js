@@ -1,0 +1,725 @@
+(function (global) {
+  const { torqueAt } = global;
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const smoothstep = (edge0, edge1, x) => {
+    const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  class EngineSimulator {
+  constructor(engine) {
+    this.engine = engine;
+    this.setEngine(engine);
+  }
+
+  setEngine(engine) {
+    this.engine = engine;
+    this.p = engine.physics;
+    this.reset();
+  }
+
+  reset() {
+    const p = this.p;
+    this.events = [];
+    this.engineOn = false;
+    this.ignition = false;
+    this.starting = false;
+    this.starterTime = 0;
+    this.crankPhase = 0;
+    this.rpm = 0;
+    this.speed = 0;
+    this.gear = 0;
+    this.pendingGear = null;
+    this.shiftTimer = 0;
+    this.takeUp = 1;
+    this.releasedTime = 0;
+    this.shiftTotal = 0;
+    this.locked = false;
+    this.motoring = false;
+    this.auto = false;
+    this.manualClutch = false;
+    this.clutchDown = false;
+    this.clutch = 1;
+    this.stalled = false;
+    this.shiftWait = 0;
+    this.limiterCut = false;
+    this.limiterActive = false;
+    this.limiterTimer = 0;
+    this.boost = 0;
+    this.wheelspin = false;
+    this.slip = 0;
+    this.throttle = 0;
+    this.brake = 0;
+    this.prevThrottle = 0;
+    this.bovArmed = false;
+    this.torque = 0;
+    this.power = 0;
+    this.overrun = false;
+    this.coolant = 54;
+    this.chrono = null;
+    this.chronoDone = false;
+    this.lastChrono = null;
+    this.travel = 0;
+    this.idleRpm = p.idleRpm;
+  }
+
+  takeEvents() {
+    const events = this.events;
+    this.events = [];
+    return events;
+  }
+
+  startEngine() {
+    if (this.engineOn || this.starting) return false;
+    if (this.manualClutch && this.gear > 0 && !this.clutchDown && !this.motoring) {
+      this.events.push({ type: 'needclutch' });
+      return false;
+    }
+    if (this.motoring) return false;
+    this.stalled = false;
+    this.starting = true;
+    this.starterTime = 0;
+    this.crankPhase = 0.999;
+    this.limiterCut = false;
+    this.limiterActive = false;
+    this.locked = false;
+    this.events.push({ type: 'starter' });
+    return true;
+  }
+
+  ignite() {
+    this.engineOn = true;
+    this.motoring = false;
+    this.locked = this.gear > 0 && this.shiftTimer <= 0 && !this.clutchDown && this.rpmFromSpeed(this.speed, this.gear) >= this.p.idleRpm * 0.96;
+    this.events.push({ type: 'bump' });
+  }
+
+  setIgnition(on) {
+    if (on === this.ignition) return false;
+    this.ignition = on;
+    if (!on) {
+      if (this.engineOn) {
+        this.engineOn = false;
+        this.locked = false;
+        this.limiterCut = false;
+        this.limiterActive = false;
+        this.events.push({ type: 'stop' });
+      }
+      return true;
+    }
+    if (!this.engineOn && !this.starting && !this.stalled && this.rpm >= 500) this.ignite();
+    return true;
+  }
+
+  stopEngine() {
+    this.ignition = false;
+    if (!this.engineOn && !this.starting) return false;
+    const wasRunning = this.engineOn;
+    this.engineOn = false;
+    this.starting = false;
+    this.locked = false;
+    this.limiterCut = false;
+    this.limiterActive = false;
+    this.pendingGear = this.shiftTimer > 0 ? this.pendingGear : null;
+    if (this.shiftTimer > 0) {
+      this.gear = this.pendingGear === null ? this.gear : this.pendingGear;
+      this.pendingGear = null;
+      this.shiftTimer = 0;
+    }
+    if (wasRunning) this.events.push({ type: 'stop' });
+    return true;
+  }
+
+  rpmFromSpeed(speed, gear) {
+    const p = this.p;
+    if (gear <= 0) return 0;
+    const total = p.gears[gear - 1] * p.finalDrive;
+    return (speed / p.wheelRadius) * (60 / (2 * Math.PI)) * total;
+  }
+
+  speedFromRpm(rpm, gear) {
+    const p = this.p;
+    const total = p.gears[gear - 1] * p.finalDrive;
+    return (rpm / total) * (2 * Math.PI / 60) * p.wheelRadius;
+  }
+
+  boostFactor() {
+    const turbo = this.p.turbo;
+    if (!turbo) return 1;
+    return turbo.naFactor + (1 - turbo.naFactor) * this.boost;
+  }
+
+  canSelectGear(gear) {
+    const p = this.p;
+    if (!Number.isInteger(gear) || gear < 0 || gear > p.gears.length) return false;
+    if (gear > 0 && (this.engineOn || this.motoring) && this.rpmFromSpeed(this.speed, gear) > p.redline * 0.992) return false;
+    return true;
+  }
+
+  selectGear(gear, automatic = false) {
+    if (this.shiftTimer > 0) return false;
+    if (gear === this.gear) return false;
+    if (this.auto && !automatic && gear !== 0) return false;
+    const clutchNeeded = this.p.manual && (this.engineOn || this.starting || this.motoring);
+    if (this.manualClutch && gear !== 0 && !this.clutchDown && clutchNeeded) {
+      this.events.push({ type: 'grind' });
+      return false;
+    }
+    if (!this.canSelectGear(gear)) {
+      this.events.push({ type: 'deny' });
+      return false;
+    }
+    if (!this.engineOn) {
+      if (this.p.manual) this.events.push({ type: 'lever' });
+      this.gear = gear;
+      this.locked = false;
+      this.events.push({ type: 'engage', gear });
+      return true;
+    }
+    const p = this.p;
+    const downshift = gear < this.gear;
+    this.pendingGear = gear;
+    const span = p.shiftTime * (p.manual && Math.min(gear, this.gear) === 1 ? 1.18 : 1);
+    this.shiftTotal = span;
+    this.shiftTimer = span;
+    this.locked = false;
+    this.wheelspin = false;
+    this.slip = 0;
+    const cutFraction = gear === 0 ? 0.8 : downshift ? 0.5 : 1;
+    this.events.push({
+      type: 'shift',
+      from: this.gear,
+      to: gear,
+      direction: downshift ? 'down' : gear === 0 ? 'neutral' : 'up',
+      cutTime: this.shiftTotal * cutFraction,
+      duration: this.shiftTotal
+    });
+    return true;
+  }
+
+  shiftUp() {
+    if (this.shiftTimer > 0) return false;
+    const target = Math.min(this.p.gears.length, this.gear + 1);
+    return this.selectGear(target);
+  }
+
+  shiftDown() {
+    if (this.shiftTimer > 0) return false;
+    const target = Math.max(0, this.gear - 1);
+    return this.selectGear(target);
+  }
+
+  shiftRevTarget() {
+    const p = this.p;
+    const gear = this.pendingGear;
+    const ceiling = p.redline * 0.985;
+    const match = gear > 0 ? clamp(this.rpmFromSpeed(this.speed, gear), p.idleRpm, ceiling) : p.idleRpm;
+    if (this.throttle <= 0.1) return match;
+    if (this.speed < 0.5) {
+      if (gear === 0) return p.idleRpm;
+      const launch = p.idleRpm + this.throttle * (p.launchRpm - p.idleRpm);
+      return Math.min(ceiling, Math.max(match, launch));
+    }
+    return Math.min(ceiling, match + this.throttle * 650);
+  }
+
+  coast(dt) {
+    const p = this.p;
+    const v = this.speed;
+    if (v <= 0) {
+      this.speed = 0;
+      return;
+    }
+    const drag = 0.5 * 1.225 * p.CdA * v * v;
+    const roll = p.Crr * p.mass * 9.81;
+    const brakeF = this.brake * p.brakeMu * (p.mass * 9.81 + p.downforce * v * v * 0.8);
+    const decel = (drag + roll + brakeF) / p.mass;
+    this.speed = Math.max(0, v - decel * dt);
+    if (this.speed < 0.03 && brakeF > 10) this.speed = 0;
+  }
+
+  stall() {
+    this.engineOn = false;
+    this.stalled = true;
+    this.locked = false;
+    this.motoring = false;
+    this.limiterCut = false;
+    this.limiterActive = false;
+    this.rpm = 0;
+    this.torque = 0;
+    this.power = 0;
+    this.overrun = false;
+    this.events.push({ type: 'stall' });
+  }
+
+  autoShift(dt) {
+    this.shiftWait = Math.max(0, this.shiftWait - dt);
+    if (!this.auto || !this.engineOn || this.shiftTimer > 0 || this.shiftWait > 0) return;
+    const p = this.p;
+    let target = null;
+    if (this.gear === 0) {
+      if (this.throttle > 0.1 && this.speed < 1) target = 1;
+    } else if (this.gear < p.gears.length && this.locked && this.throttle > 0.05 && this.rpm > p.redline * (0.62 + 0.33 * this.throttle)) {
+      target = this.gear + 1;
+    } else if (this.gear > 1 && this.rpm < p.redline * (0.3 + 0.14 * this.throttle) && this.rpmFromSpeed(this.speed, this.gear - 1) < p.redline * 0.85) {
+      target = this.gear - 1;
+    }
+    if (target !== null && this.selectGear(target, true)) this.shiftWait = p.shiftTime + 0.6;
+  }
+
+  update(dt, input) {
+    const p = this.p;
+    dt = clamp(dt, 0.0005, 0.05);
+    const throttleRaw = clamp(input.throttle || 0, 0, 1);
+    const brakeRaw = clamp(input.brake || 0, 0, 1);
+    const pedalTau = throttleRaw > this.throttle ? 0.045 : 0.06;
+    this.throttle += (throttleRaw - this.throttle) * (1 - Math.exp(-dt / pedalTau));
+    this.brake += (brakeRaw - this.brake) * (1 - Math.exp(-dt / 0.04));
+    if (throttleRaw === 0 && this.throttle < 0.005) this.throttle = 0;
+    if (brakeRaw === 0 && this.brake < 0.005) this.brake = 0;
+    this.auto = Boolean(input.auto);
+    this.manualClutch = Boolean(input.manualClutch) && !this.auto;
+    const depth = this.manualClutch ? clamp(Number(input.clutch) || 0, 0, 1) : 0;
+    this.clutchDown = depth >= 0.8;
+    if (this.clutchDown) this.stalled = false;
+    if (!this.manualClutch) {
+      this.clutch = 1;
+    } else {
+      let target = 1 - depth;
+      const releaseTime = !input.clutchSlow ? 0.06 : input.throttle > 0.05 ? 0.15 : 2.5;
+      this.clutch = target < this.clutch ? Math.max(target, this.clutch - dt / 0.08) : Math.min(target, this.clutch + dt / releaseTime);
+    }
+    const manual = this.manualClutch;
+    const free = manual && this.clutch <= 0.25;
+    const released = manual && depth < 0.05 && (!input.clutchSlow || input.throttle > 0.05);
+    this.releasedTime = released && this.gear > 0 && this.shiftTimer <= 0 && !this.locked ? this.releasedTime + dt : 0;
+    this.autoShift(dt);
+
+    if (this.starting) {
+      const starter = this.engine.audio.starter;
+      this.starterTime += dt;
+      this.crankPhase += dt * starter.crankRate;
+      if (this.crankPhase >= 1) {
+        this.crankPhase -= 1;
+        this.events.push({ type: 'crank' });
+      }
+      this.rpm = 255 + 72 * Math.sin(this.starterTime * 39) + 24 * Math.sin(this.starterTime * 73);
+      this.coast(dt);
+      this.travel += this.speed * dt;
+      this.afterStep(dt);
+      if (this.starterTime >= starter.duration) {
+        this.starting = false;
+        if (this.ignition) {
+          this.engineOn = true;
+          this.rpm = p.idleRpm * (1.55 + 0.35 * this.throttle);
+          this.events.push({ type: 'catch' });
+        } else {
+          this.events.push({ type: 'starteroff' });
+        }
+      }
+      return;
+    }
+
+    if (!this.engineOn) {
+      const wheelRpm = this.gear > 0 ? this.rpmFromSpeed(this.speed, this.gear) : 0;
+      this.motoring = !free && !this.stalled && wheelRpm >= (this.manualClutch ? 450 : p.idleRpm);
+      if (this.motoring && this.ignition && this.rpm >= 500) {
+        this.ignite();
+        this.afterStep(dt);
+        return;
+      }
+      if (this.motoring) {
+        this.rpm += (Math.min(wheelRpm, p.redline * 1.03) - this.rpm) * (1 - Math.exp(-dt / 0.09));
+        const friction = p.frictionBase + p.frictionRpm * (this.rpm / 1000);
+        const force = (friction * p.gears[this.gear - 1] * p.finalDrive) / p.wheelRadius;
+        this.speed = Math.max(0, this.speed - (force / p.mass) * dt);
+      } else {
+        this.rpm *= Math.exp(-dt / 0.28);
+        if (this.rpm < 6) this.rpm = 0;
+      }
+      this.locked = false;
+      this.limiterCut = false;
+      this.limiterActive = false;
+      this.boost = Math.max(0, this.boost - dt / 0.45);
+      if (this.shiftTimer > 0) {
+        this.shiftTimer -= dt;
+        if (this.shiftTimer <= 0) {
+          this.shiftTimer = 0;
+          this.gear = this.pendingGear;
+          this.pendingGear = null;
+          this.events.push({ type: 'engage', gear: this.gear });
+        }
+      }
+      this.coast(dt);
+      this.travel += this.speed * dt;
+      this.torque = 0;
+      this.power = 0;
+      this.overrun = false;
+      this.wheelspin = false;
+      this.slip = 0;
+      this.signalBov();
+      this.afterStep(dt);
+      return;
+    }
+
+    this.updateBoost(dt);
+
+    let driveTorque = 0;
+    let shiftBlip = false;
+
+    if (free && this.shiftTimer > 0) {
+      this.shiftTimer -= dt;
+      if (this.shiftTimer <= 0) {
+        this.shiftTimer = 0;
+        this.gear = this.pendingGear;
+        this.pendingGear = null;
+        this.events.push({ type: 'engage', gear: this.gear });
+      }
+    }
+
+    if (this.shiftTimer > 0 && !free) {
+      this.shiftTimer -= dt;
+      this.locked = false;
+      const coasting = p.manual && this.speed >= 0.5 && this.pendingGear > 0;
+      const target = coasting ? clamp(this.rpmFromSpeed(this.speed, this.pendingGear), p.idleRpm, p.redline * 0.985) : this.shiftRevTarget();
+      const progress = 1 - Math.max(0, this.shiftTimer) / this.shiftTotal;
+      const blipping = coasting && this.pendingGear < this.gear && progress > 0.15 && progress < 0.65;
+      const goal = blipping ? Math.min(p.redline * 0.985, target * 1.07) : target;
+      let tau = goal > this.rpm ? Math.min(p.revUpTau * 0.7, 0.055) : p.revDownTau * 0.75;
+      if (coasting) tau = blipping ? 0.035 : this.shiftTotal * 0.24;
+      this.rpm += (goal - this.rpm) * (1 - Math.exp(-dt / tau));
+      shiftBlip = true;
+      if (this.shiftTimer <= 0) {
+        this.shiftTimer = 0;
+        this.gear = this.pendingGear;
+        this.pendingGear = null;
+        this.events.push({ type: 'engage', gear: this.gear });
+        if (this.gear > 0) {
+          const wheelRpm = this.rpmFromSpeed(this.speed, this.gear);
+          if (wheelRpm >= p.idleRpm * 0.98 && wheelRpm <= p.redline * 1.015) {
+            this.rpm = wheelRpm;
+            this.locked = true;
+          } else {
+            this.locked = false;
+          }
+        }
+      }
+    } else if (this.gear === 0 || free) {
+      this.locked = false;
+      const freeTarget = p.idleRpm + this.throttle * (p.redline + 140 - p.idleRpm);
+      let target = this.limiterCut ? Math.max(0, p.redline - p.limiterDrop * 2.3) : freeTarget;
+      let tau = target > this.rpm ? p.revUpTau : p.revDownTau;
+      if (this.limiterCut) {
+        this.limiterTimer -= dt;
+        tau = Math.min(p.revDownTau * 0.5, 0.1);
+        if (this.limiterTimer <= 0) {
+          if (this.rpm < p.redline - p.limiterDrop) {
+            this.limiterCut = false;
+            this.limiterActive = false;
+          } else {
+            this.limiterTimer = p.limiterBounce;
+          }
+        }
+      } else if (this.throttle > 0.4 && this.rpm >= p.redline - 6) {
+        this.limiterCut = true;
+        this.limiterActive = true;
+        this.limiterTimer = p.limiterBounce;
+        this.events.push({ type: 'limiter' });
+      }
+      this.rpm += (target - this.rpm) * (1 - Math.exp(-dt / tau));
+    } else {
+      const wheelRpm = this.rpmFromSpeed(this.speed, this.gear);
+      const friction = p.frictionBase + p.frictionRpm * (this.rpm / 1000);
+      if (this.locked) {
+        if ((!manual && wheelRpm < p.idleRpm * 0.98) || wheelRpm > p.redline * 1.03) {
+          this.locked = false;
+        } else {
+          this.rpm = wheelRpm;
+        }
+      }
+      if (manual && this.locked && wheelRpm < p.idleRpm * 0.5) {
+        this.stall();
+        this.afterStep(dt);
+        return;
+      }
+      if (manual && this.locked && this.clutch < 0.9) this.locked = false;
+      if (!this.locked && manual && this.releasedTime > 0.6) {
+        this.clutch = 1;
+        if (wheelRpm < p.idleRpm * 0.5) {
+          this.stall();
+          this.afterStep(dt);
+          return;
+        }
+        this.rpm = Math.min(wheelRpm, p.redline + 120);
+        this.locked = true;
+        this.releasedTime = 0;
+      }
+      if (!this.locked && manual) {
+        const bite = clamp((this.clutch - 0.25) / 0.65, 0, 1);
+        if (!this.peakTorque) this.peakTorque = Math.max(...Array.from({ length: 41 }, (_, i) => torqueAt(this.engine, p.idleRpm + (i / 40) * (p.redline - p.idleRpm))));
+        const peak = this.peakTorque;
+        const combustion = this.rpm < p.redline ? this.throttle * torqueAt(this.engine, this.rpm) * this.boostFactor() : 0;
+        const governor = peak * (this.brake > 0.05 ? 0.12 : 0.6) * clamp((p.idleRpm - this.rpm) / (p.idleRpm * 0.12), 0, 1);
+        const drag = (1 - this.throttle) * friction * clamp((this.rpm - p.idleRpm) / 500, 0, 1);
+        const slip = this.rpm - wheelRpm;
+        const demand = this.throttle * torqueAt(this.engine, Math.min(this.rpm, p.redline - 1)) * this.boostFactor();
+        driveTorque = bite * bite * Math.max(peak * 1.6, demand * 1.8) * clamp(slip / 250, -1, 1);
+        this.rpm += ((combustion + governor - drag - driveTorque) / peak) * 9000 * dt;
+        this.rpm = Math.min(this.rpm, p.redline + 120);
+        if (bite > 0.05 && this.rpm < p.idleRpm * 0.6) {
+          this.stall();
+          this.afterStep(dt);
+          return;
+        }
+        if (bite >= 1 && Math.abs(this.rpm - wheelRpm) < 260 && wheelRpm <= p.redline) {
+          if (wheelRpm < p.idleRpm * 0.5) {
+            this.stall();
+            this.afterStep(dt);
+            return;
+          }
+          this.rpm = wheelRpm;
+          this.locked = true;
+          driveTorque = 0;
+        }
+        this.limiterCut = false;
+        this.limiterActive = false;
+      } else if (!this.locked) {
+        const gearScale = this.gear <= 1 ? 1 : Math.max(0.45, 1 - 0.16 * (this.gear - 1));
+        const launchRpm = p.idleRpm + (p.launchRpm - p.idleRpm) * gearScale;
+        const launchTarget = p.idleRpm + this.throttle * (launchRpm - p.idleRpm);
+        if (wheelRpm >= p.idleRpm && wheelRpm <= p.redline) {
+          this.rpm = wheelRpm;
+          this.locked = true;
+        } else {
+          const closing = clamp((wheelRpm / p.idleRpm - 0.5) / 0.5, 0, 1);
+          const target = this.throttle > 0.02 ? launchTarget + (p.idleRpm - launchTarget) * closing : p.idleRpm;
+          const tau = target > this.rpm ? p.launchRiseTau * (0.6 + 0.4 * this.throttle) : p.launchFallTau;
+          this.rpm += (target - this.rpm) * (1 - Math.exp(-dt / tau));
+          if (this.throttle > 0.025) {
+            driveTorque = torqueAt(this.engine, Math.max(this.rpm, launchTarget)) * this.boostFactor() * (0.35 + 0.65 * this.throttle);
+          }
+        }
+        this.limiterCut = false;
+        this.limiterActive = false;
+      }
+      if (this.locked) {
+        if (this.limiterCut) {
+          this.limiterTimer -= dt;
+          if (this.limiterTimer <= 0) {
+            if (this.rpm < p.redline - p.limiterDrop) {
+              this.limiterCut = false;
+              this.limiterActive = false;
+            } else {
+              this.limiterTimer = p.limiterBounce;
+            }
+          }
+        } else if (this.throttle > 0.4 && this.rpm >= p.redline) {
+          this.limiterCut = true;
+          this.limiterActive = true;
+          this.limiterTimer = p.limiterBounce;
+          this.events.push({ type: 'limiter' });
+        }
+        const thr = this.limiterCut ? 0 : this.throttle;
+        const maxTorque = torqueAt(this.engine, this.rpm) * this.boostFactor();
+        driveTorque = thr * maxTorque - (1 - thr) * friction;
+        if (manual && thr < 0.05 && this.brake < 0.05 && this.rpm < p.idleRpm * 1.15) {
+          driveTorque = maxTorque * 0.25 * clamp((p.idleRpm - this.rpm) / (p.idleRpm * 0.15), -0.15, 1);
+        }
+        if (this.limiterCut) {
+          driveTorque -= friction * 1.5 + p.limiterRetard * torqueAt(this.engine, this.rpm);
+        }
+      }
+    }
+
+    this.takeUp = Math.min(1, this.takeUp + dt / 0.3);
+    if (driveTorque > 0) driveTorque *= 0.2 + 0.8 * this.takeUp;
+
+    let driveForce = 0;
+    this.wheelspin = false;
+    this.slip = 0;
+    if (this.gear > 0 && driveTorque !== 0 && this.shiftTimer <= 0) {
+      const total = p.gears[this.gear - 1] * p.finalDrive;
+      driveForce = (driveTorque * total * p.efficiency) / p.wheelRadius;
+      if (driveForce > 0) {
+        const down = p.downforce * this.speed * this.speed;
+        const maxForce = p.grip * p.driveShare * (p.mass * 9.81 + down);
+        if (driveForce > maxForce) {
+          this.slip = clamp((driveForce - maxForce) / maxForce, 0, 2);
+          driveForce = maxForce * (1 - 0.07 * Math.min(1, this.slip));
+          this.wheelspin = true;
+        }
+      }
+    }
+
+    const v = this.speed;
+    const drag = 0.5 * 1.225 * p.CdA * v * v;
+    const roll = v > 0.01 ? p.Crr * p.mass * 9.81 : 0;
+    const down = p.downforce * v * v;
+    const brakeForce = this.brake * p.brakeMu * (p.mass * 9.81 + down * 0.8);
+    const force = driveForce - drag - roll - brakeForce;
+    let nextSpeed = v + (force / p.mass) * dt;
+    if (nextSpeed < 0) nextSpeed = 0;
+    if (nextSpeed < 0.03 && driveForce <= roll + brakeForce + 1) nextSpeed = 0;
+    this.speed = nextSpeed;
+    this.travel += this.speed * dt;
+
+    if (this.gear > 0 && this.shiftTimer <= 0) {
+      const wheelRpm = this.rpmFromSpeed(this.speed, this.gear);
+      if (this.locked) {
+        if (!this.manualClutch && wheelRpm < p.idleRpm * 0.98) this.locked = false;
+      }
+    }
+
+    if (this.shiftTimer > 0 || shiftBlip) {
+      this.torque = 0;
+    } else if (this.locked) {
+      const thr = this.limiterCut ? 0 : this.throttle;
+      const friction = p.frictionBase + p.frictionRpm * (this.rpm / 1000);
+      let tq = thr * torqueAt(this.engine, this.rpm) * this.boostFactor() - (1 - thr) * friction;
+      if (this.limiterCut) tq -= friction * 1.5 + p.limiterRetard * torqueAt(this.engine, this.rpm);
+      this.torque = tq;
+    } else if (this.gear > 0) {
+      this.torque = driveTorque;
+    } else {
+      const friction = p.frictionBase + p.frictionRpm * (this.rpm / 1000);
+      this.torque = this.throttle * torqueAt(this.engine, this.rpm) * this.boostFactor() - (1 - this.throttle) * friction;
+      if (this.limiterCut) this.torque = -(friction * 1.5 + p.limiterRetard * torqueAt(this.engine, this.rpm));
+    }
+    this.power = (this.torque * this.rpm * Math.PI) / 22500;
+
+    this.overrun = this.throttle < 0.06 && this.gear > 0 && this.shiftTimer <= 0 && this.rpm > Math.max(1600, p.idleRpm * 1.3) && this.engineOn && (this.locked || driveTorque < 0) && !this.limiterActive;
+    this.signalBov();
+    this.afterStep(dt);
+  }
+
+  updateBoost(dt) {
+    const turbo = this.p.turbo;
+    if (!turbo) {
+      this.boost = 0;
+      return;
+    }
+    const ready = smoothstep(turbo.fullRpm, turbo.fullRpm + turbo.spanRpm, this.rpm);
+    const target = this.throttle * ready;
+    const tau = target > this.boost ? turbo.spoolTau * (1 - 0.35 * ready) : turbo.blowTau;
+    this.boost += (target - this.boost) * (1 - Math.exp(-dt / tau));
+    this.boost = clamp(this.boost, 0, 1);
+  }
+
+  signalBov() {
+    const turbo = this.p.turbo;
+    if (!turbo) {
+      this.prevThrottle = this.throttle;
+      return;
+    }
+    if (!this.engineOn || this.starting) {
+      this.bovArmed = false;
+      this.prevThrottle = this.throttle;
+      return;
+    }
+    if (this.throttle > 0.45 && this.boost > 0.3) this.bovArmed = true;
+    if (this.bovArmed && this.throttle < 0.2 && this.boost > 0.38) {
+      this.events.push({ type: 'bov', strength: clamp(this.boost, 0, 1) });
+      this.boost *= 0.5;
+      this.bovArmed = false;
+    }
+    if (this.boost < 0.2) this.bovArmed = false;
+    this.prevThrottle = this.throttle;
+  }
+
+  afterStep(dt) {
+    const p = this.p;
+    const load = this.engineOn ? this.throttle * (0.4 + 0.6 * (this.rpm / p.redline)) : 0;
+    const target = this.engineOn ? 86 + 9 * load : 24;
+    const tau = this.engineOn ? 13 : 90;
+    this.coolant += (target - this.coolant) * (1 - Math.exp(-dt / tau));
+
+    if (this.chronoDone) {
+      if (this.speed < 0.3) {
+        this.chronoDone = false;
+        this.chrono = null;
+      }
+    } else if (this.chrono !== null) {
+      this.chrono += dt;
+      if (this.speed * 3.6 >= 100) {
+        this.chronoDone = true;
+        this.lastChrono = this.chrono;
+        this.events.push({ type: 'chrono', time: this.chrono });
+      } else if (this.speed < 0.15 && this.throttle < 0.05 && this.chrono > 0.3) {
+        this.chrono = null;
+      }
+    } else if (this.engineOn && this.gear > 0 && this.throttle > 0.25 && this.speed < 0.25) {
+      this.chrono = 0;
+    }
+  }
+
+  getState() {
+    const p = this.p;
+    const turbo = p.turbo;
+    const speedKmh = this.speed * 3.6;
+    const rpmNorm = clamp(this.rpm / p.redline, 0, 1.2);
+    return {
+      engineOn: this.engineOn,
+      ignition: this.ignition,
+      starting: this.starting,
+      rpm: this.rpm,
+      rpmNorm,
+      gaugeNorm: clamp(this.rpm / p.gaugeMax, 0, 1),
+      speed: this.speed,
+      speedKmh,
+      gear: this.gear,
+      gearLabel: this.gear === 0 ? 'N' : String(this.gear),
+      gearCount: p.gears.length,
+      pendingGear: this.pendingGear,
+      shifting: this.shiftTimer > 0,
+      shiftStep: this.shiftTimer > 0 && this.pendingGear > 0 && this.gear > 0 ? Math.sign(this.pendingGear - this.gear) : 0,
+      shiftProgress: this.shiftTimer > 0 ? 1 - this.shiftTimer / this.shiftTotal : 0,
+      shiftSpan: this.shiftTimer > 0 ? this.shiftTotal : 0,
+      auto: this.auto,
+      throttle: this.throttle,
+      brake: this.brake,
+      torque: this.torque,
+      power: this.power,
+      boost: this.boost,
+      boostBar: turbo ? this.boost * turbo.maxBar : 0,
+      boostMax: turbo ? turbo.maxBar : 0,
+      intakeKpa: 30 + 70 * this.throttle * (0.55 + 0.45 * clamp(rpmNorm, 0, 1)),
+      limiter: this.limiterActive,
+      limiterCut: this.limiterCut,
+      overrun: this.overrun,
+      wheelspin: this.wheelspin,
+      slip: this.slip,
+      locked: this.locked,
+      clutchSlip: this.engineOn && this.gear > 0 && !this.locked && (this.manualClutch ? this.clutch > 0.25 && this.shiftTimer <= 0 : this.shiftTimer <= 0 || Boolean(p.manual)),
+      coolant: this.coolant,
+      chrono: this.chrono,
+      chronoDone: this.chronoDone,
+      lastChrono: this.lastChrono,
+      travel: this.travel,
+      idleRpm: p.idleRpm,
+      redline: p.redline,
+      gaugeMax: p.gaugeMax
+    };
+  }
+}
+
+  function estimateZeroToHundred(engine) {
+    const sim = new EngineSimulator(engine);
+    sim.engineOn = true;
+    sim.rpm = engine.physics.idleRpm;
+    sim.gear = 1;
+    sim.locked = false;
+    const dt = 1 / 240;
+    let time = 0;
+    for (let i = 0; i < 240 * 30; i += 1) {
+      sim.update(dt, { throttle: 1, brake: 0 });
+      sim.takeEvents();
+      time += dt;
+      if (sim.rpm > engine.physics.redline * 0.975 && sim.gear > 0) sim.shiftUp();
+      if (sim.speed * 3.6 >= 100) return time;
+    }
+    return Infinity;
+  }
+
+  global.EngineSimulator = EngineSimulator;
+  global.estimateZeroToHundred = estimateZeroToHundred;
+})(window);
