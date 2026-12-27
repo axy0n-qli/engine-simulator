@@ -2029,3 +2029,17 @@ body.clutch-manual .pedals { grid-template-columns: 1fr 1fr 1.32fr; }
 body.trans-auto .shift-btn { opacity: 0.3; pointer-events: none; }
 
 body.clutch-manual .pedal-key { display: none; }
+
+.btn-ign { border-color: rgba(255, 255, 255, 0.2); background: rgba(255, 255, 255, 0.05); }
+.btn-ign.on { border-color: #ffb020; background: rgba(255, 176, 32, 0.18); }
+.btn-ign .btn-start-led { background: #6b7280; box-shadow: none; }
+.btn-ign.on .btn-start-led { background: #ffb020; box-shadow: 0 0 10px #ffb020; }
+.tacho-actions .btn-start { padding-left: 8px; padding-right: 8px; gap: 8px; }
+
+body.clutch-manual .pedal-key { display: inline-block; }
+body.clutch-manual .pedal-top { flex-wrap: wrap; row-gap: 4px; }
+.scene-keys { flex-wrap: wrap; row-gap: 4px; }
+body.mobile .pedal-key { display: none; }
+
+body:not(.mobile) .trans-bar { bottom: auto; top: 76px; }
+body:not(.mobile) .btn-start-text strong { font-size: 14px; }

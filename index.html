@@ -109,6 +109,13 @@
           </div>
         </div>
         <div class="tacho-actions">
+          <button class="btn-start btn-ign" id="ignBtn" type="button" aria-pressed="false">
+            <span class="btn-start-led" aria-hidden="true"></span>
+            <span class="btn-start-text">
+              <strong id="ignBtnLabel">Ignition off</strong>
+              <small id="ignBtnHint">Press I</small>
+            </span>
+          </button>
           <button class="btn-start" id="startBtn" type="button">
             <span class="btn-start-led" aria-hidden="true"></span>
             <span class="btn-start-text">
@@ -151,10 +158,13 @@
             <span class="chip chip-clutch" id="chipClutch" data-i18n="chipClutch">Clutch</span>
           </div>
           <div class="scene-keys" aria-hidden="true">
-            <kbd>Z</kbd> <span data-i18n="keyThrottle">throttle</span>
-            <kbd>S</kbd> <span data-i18n="keyBrake">brake</span>
-            <kbd>Q</kbd><kbd>D</kbd> <span data-i18n="keyGears">gears</span>
-            <kbd>E</kbd> <span data-i18n="keyEngine">engine</span>
+            <kbd>↑</kbd> <span data-i18n="keyThrottle">throttle</span>
+            <kbd>↓</kbd> <span data-i18n="keyBrake">brake</span>
+            <kbd>C</kbd> <span data-i18n="clutchName">Clutch</span>
+            <kbd>←</kbd><kbd>→</kbd> <span data-i18n="keyGears">gears</span>
+            <kbd>N</kbd> <span data-i18n="keyNeutral">neutral</span>
+            <kbd>I</kbd> <span data-i18n="keyIgnShort">ignition</span>
+            <kbd>E</kbd> <span data-i18n="keyStarterShort">starter</span>
           </div>
         </div>
       </section>
@@ -204,12 +214,12 @@
           </button>
           <button class="pedal pedal-brake" id="brakePedal" type="button" aria-label="Brake: hold S or the down arrow" data-i18n-aria="brakeAria">
             <span class="pedal-fill" aria-hidden="true"></span>
-            <span class="pedal-top"><span class="pedal-name" data-i18n="brakeName">Brake</span><span class="pedal-key">S / ↓</span></span>
+            <span class="pedal-top"><span class="pedal-name" data-i18n="brakeName">Brake</span><span class="pedal-key">↓</span></span>
             <span class="pedal-value"><strong id="brakeValue">0</strong><small>%</small></span>
           </button>
           <button class="pedal pedal-throttle" id="throttlePedal" type="button" aria-label="Throttle: hold Z, W or the up arrow" data-i18n-aria="throttleAria">
             <span class="pedal-fill" aria-hidden="true"></span>
-            <span class="pedal-top"><span class="pedal-name" data-i18n="throttleName">Throttle</span><span class="pedal-key">Z / ↑</span></span>
+            <span class="pedal-top"><span class="pedal-name" data-i18n="throttleName">Throttle</span><span class="pedal-key">↑</span></span>
             <span class="pedal-value"><strong id="throttleValue">0</strong><small>%</small></span>
           </button>
         </div>
@@ -223,7 +233,7 @@
         <div class="shifter">
           <button class="shift-btn" id="shiftDownBtn" type="button" aria-label="Shift down (Q or left arrow)" data-i18n-aria="shiftDownAria">
             <span class="shift-glyph" aria-hidden="true">−</span>
-            <span>Q / ←</span>
+            <span>←</span>
           </button>
           <div class="gear-display" id="gearDisplay">
             <span class="gear-caption" data-i18n="gearCaption">Engaged gear</span>
@@ -232,7 +242,7 @@
           </div>
           <button class="shift-btn" id="shiftUpBtn" type="button" aria-label="Shift up (D or right arrow)" data-i18n-aria="shiftUpAria">
             <span class="shift-glyph" aria-hidden="true">+</span>
-            <span>D / →</span>
+            <span>→</span>
           </button>
         </div>
         <div class="gear-pills" id="gearPills"></div>
@@ -264,6 +274,10 @@
             <div><dt><kbd>Q</kbd> <kbd>A</kbd> <kbd>←</kbd></dt><dd data-i18n="keyShiftDown">Shift down</dd></div>
             <div><dt><kbd>D</kbd> <kbd>→</kbd></dt><dd data-i18n="keyShiftUp">Shift up</dd></div>
             <div><dt><kbd>N</kbd></dt><dd data-i18n="keyNeutral">Neutral</dd></div>
+            <div><dt><kbd>C</kbd> <kbd>Shift</kbd></dt><dd data-i18n="clutchName">Clutch</dd></div>
+            <div><dt><kbd>T</kbd></dt><dd data-i18n="keyTrans">Manual / automatic gearbox</dd></div>
+            <div><dt><kbd>B</kbd></dt><dd data-i18n="keyClutchMode">Manual / automatic clutch</dd></div>
+            <div><dt><kbd>I</kbd></dt><dd data-i18n="keyIgnAct">Ignition and injection</dd></div>
             <div><dt><kbd>E</kbd></dt><dd data-i18n="keyEngineAct">Start or stop the engine</dd></div>
             <div><dt><kbd>R</kbd></dt><dd data-i18n="keyReset">Reset the simulation</dd></div>
             <div><dt><kbd>M</kbd></dt><dd data-i18n="keyMute">Mute or unmute the sound</dd></div>
@@ -300,6 +314,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/engines.js"></script>
   <script src="js/simulator.js"></script>
+  <script src="js/gearbox-data.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/app.js"></script>

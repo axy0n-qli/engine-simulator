@@ -137,3 +137,8 @@ body.mobile.clutch-manual .app {
 body.mobile,
 body.mobile .app,
 body.mobile .app * { touch-action: none; }
+
+body.mobile .tacho-actions { gap: 6px; }
+body.mobile .btn-start-text strong { font-size: 12px; white-space: normal; line-height: 1.1; }
+body.mobile .btn-start-led { display: none; }
+body.mobile .btn-start { justify-content: center; padding: 4px; }

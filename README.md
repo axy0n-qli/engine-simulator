@@ -4,8 +4,6 @@ Browser-based engine simulator with real engine sounds, manual and automatic gea
 
 ## Run
 
-You can use it at [this website](https://axy0n-qli.github.io/engine-simulator/) or run in local :
-
 Open `index.html` in your browser, or use the local server (Node.js 18+):
 
 ```bash
@@ -14,21 +12,25 @@ npm start
 
 Then open <http://localhost:5173>. Use `npm run lan` to reach it from a phone on the same network.
 
+## Starting
+
+Switch the ignition on, then press the starter. Cutting the ignition while rolling in gear leaves only the gearbox audible; switching it back on restarts it.
+
 ## Controls
 
 | Action | Keys |
 | --- | --- |
-| Start / stop engine | `E` |
+| Ignition and injection | `I` |
+| Electric starter | `E` |
 | Throttle | `Z`, `W` or `↑` |
 | Brake | `S` or `↓` |
 | Clutch | `C` or `Shift` |
 | Shift down / up | `Q`, `A`, `←` / `D`, `→` |
 | Neutral | `N` |
+| Manual / automatic gearbox | `T` |
+| Manual / automatic clutch | `B` |
 | Change car | `1` to `5` |
 | Language | `L` |
 | Mute / reset / help | `M` / `R` / `H` |
 
 On a phone, use the on-screen buttons. Slide down on the clutch pedal to release it gradually.
-
-### Warning
-AI used!!!

@@ -112,6 +112,13 @@
           </div>
         </div>
         <div class="tacho-actions">
+          <button class="btn-start btn-ign" id="ignBtn" type="button" aria-pressed="false">
+            <span class="btn-start-led" aria-hidden="true"></span>
+            <span class="btn-start-text">
+              <strong id="ignBtnLabel">Ignition off</strong>
+              <small id="ignBtnHint">Press I</small>
+            </span>
+          </button>
           <button class="btn-start" id="startBtn" type="button">
             <span class="btn-start-led" aria-hidden="true"></span>
             <span class="btn-start-text">
@@ -267,6 +274,7 @@
             <div><dt><kbd>Q</kbd> <kbd>A</kbd> <kbd>←</kbd></dt><dd data-i18n="keyShiftDown">Shift down</dd></div>
             <div><dt><kbd>D</kbd> <kbd>→</kbd></dt><dd data-i18n="keyShiftUp">Shift up</dd></div>
             <div><dt><kbd>N</kbd></dt><dd data-i18n="keyNeutral">Neutral</dd></div>
+            <div><dt><kbd>I</kbd></dt><dd data-i18n="keyIgnAct">Ignition and injection</dd></div>
             <div><dt><kbd>E</kbd></dt><dd data-i18n="keyEngineAct">Start or stop the engine</dd></div>
             <div><dt><kbd>R</kbd></dt><dd data-i18n="keyReset">Reset the simulation</dd></div>
             <div><dt><kbd>M</kbd></dt><dd data-i18n="keyMute">Mute or unmute the sound</dd></div>
@@ -303,6 +311,7 @@
   <script src="js/i18n.js"></script>
   <script src="js/engines.js"></script>
   <script src="js/simulator.js"></script>
+  <script src="js/gearbox-data.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/app.js"></script>

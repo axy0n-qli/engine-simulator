@@ -66,6 +66,9 @@ const el = {
   speedValue: $('speedValue'),
   gearValue: $('gearValue'),
   startBtn: $('startBtn'),
+  ignBtn: $('ignBtn'),
+  ignBtnLabel: $('ignBtnLabel'),
+  ignBtnHint: $('ignBtnHint'),
   transBtn: $('transBtn'),
   clutchBtn: $('clutchBtn'),
   clutchPedal: $('clutchPedal'),
@@ -240,8 +243,9 @@ function syncModes() {
   const { auto, manualClutch } = driveModes();
   el.body.classList.toggle('trans-auto', auto);
   el.body.classList.toggle('clutch-manual', manualClutch);
-  setText(el.transBtn, t(auto ? 'transAuto' : 'transManual'));
-  setText(el.clutchBtn, t(manualClutch ? 'clutchManual' : 'clutchAuto'));
+  const keyHint = key => (el.body.classList.contains('mobile') ? '' : ` · ${key}`);
+  setText(el.transBtn, t(auto ? 'transAuto' : 'transManual') + keyHint('T'));
+  setText(el.clutchBtn, t(manualClutch ? 'clutchManual' : 'clutchAuto') + keyHint('B'));
   el.clutchBtn.hidden = auto;
   const depth = manualClutch ? rawClutch() : 0;
   el.clutchPedal.classList.toggle('pressed', depth > 0);
@@ -500,8 +504,8 @@ async function resumeAudio() {
   }
 }
 
-async function startEngineFlow() {
-  if (sim.engineOn || sim.starting || state.preparing) return;
+async function withAudio(action) {
+  if (state.preparing) return;
   const targetId = engine.id;
   state.preparing = true;
   state.startUiForced = true;
@@ -520,18 +524,33 @@ async function startEngineFlow() {
     updateStartButton(sim.getState());
     return;
   }
-  sim.startEngine();
+  action();
   updateStartButton(sim.getState());
 }
 
-function toggleEngine() {
-  if (state.preparing) return;
-  if (sim.engineOn || sim.starting) {
-    sim.stopEngine();
-    updateStartButton(sim.getState());
-  } else {
-    startEngineFlow();
+function pressStarter() {
+  if (sim.engineOn) {
+    if (audio.ctx) audio.playGrind();
+    return;
   }
+  if (sim.starting) return;
+  withAudio(() => sim.startEngine());
+}
+
+function toggleIgnition() {
+  if (sim.ignition) {
+    sim.setIgnition(false);
+    updateStartButton(sim.getState());
+    return;
+  }
+  withAudio(() => sim.setIgnition(true));
+}
+
+function syncIgnition() {
+  el.ignBtn.classList.toggle('on', sim.ignition);
+  el.ignBtn.setAttribute('aria-pressed', String(sim.ignition));
+  setText(el.ignBtnLabel, t(sim.ignition ? 'ignOn' : 'ignOff'));
+  setText(el.ignBtnHint, t('ignHint'));
 }
 
 function resetSim() {
@@ -753,12 +772,21 @@ function bindEvents() {
         sim.shiftUp();
         resumeAudio();
         break;
+      case 'KeyT':
+        if (!event.repeat) toggleStore('transmission', 'manual', 'auto');
+        break;
+      case 'KeyB':
+        if (!event.repeat) toggleStore('clutch', 'auto', 'manual');
+        break;
       case 'KeyN':
         sim.selectGear(0);
         resumeAudio();
         break;
+      case 'KeyI':
+        toggleIgnition();
+        break;
       case 'KeyE':
-        toggleEngine();
+        pressStarter();
         break;
       case 'KeyM':
         toggleMute();
@@ -811,7 +839,8 @@ function bindEvents() {
     resumeAudio();
   });
 
-  el.startBtn.addEventListener('click', toggleEngine);
+  el.startBtn.addEventListener('click', pressStarter);
+  el.ignBtn.addEventListener('click', toggleIgnition);
   el.resetBtn.addEventListener('click', resetSim);
   el.muteBtn.addEventListener('click', toggleMute);
   el.langBtn.addEventListener('click', () => {
@@ -966,6 +995,7 @@ function frame(now) {
   const brake = rawBrake();
 
   syncModes();
+  syncIgnition();
   sim.update(dt, { throttle, brake, clutch: rawClutch(), clutchSlow, ...driveModes() });
   const simState = sim.getState();
   const events = sim.takeEvents();
@@ -1015,8 +1045,8 @@ function init() {
     scene,
     app: {
       selectEngine,
-      startEngineFlow,
-      toggleEngine,
+      pressStarter,
+      toggleIgnition,
       resetSim,
       toggleMute,
       openHelp,

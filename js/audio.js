@@ -26,7 +26,6 @@
     this.load = 0;
     this.overrunMix = 0;
     this.popAccum = 0;
-    this.shudderAccum = 0;
     this.tipCooldown = 0;
     this.prevThrottle = 0;
     this.buildToken = 0;
@@ -171,6 +170,54 @@
     return buffer;
   }
 
+  makePistonBuffer() {
+    const sr = this.ctx.sampleRate;
+    const stroke = Math.round(sr * 0.04);
+    const count = 16;
+    const buffer = this.ctx.createBuffer(1, stroke * count, sr);
+    const data = buffer.getChannelData(0);
+    const smooth = 1 - Math.exp((-2 * Math.PI * 1100) / sr);
+    let low = 0;
+    let peak = 0;
+    for (let i = 0; i < data.length; i += 1) {
+      const position = (i % stroke) / stroke;
+      const since = (i % stroke) / sr;
+      const weight = Math.floor(i / stroke) % 2 === 0 ? 1 : 0.7;
+      low += smooth * (Math.random() * 2 - 1 - low);
+      const slide = low * Math.pow(Math.sin(Math.PI * position), 2) * 1.4;
+      const knock = Math.sin(2 * Math.PI * 320 * since) * Math.exp(-since / 0.006) * 0.6;
+      data[i] = (slide + knock) * weight;
+      peak = Math.max(peak, Math.abs(data[i]));
+    }
+    for (let i = 0; i < data.length; i += 1) data[i] *= 0.8 / peak;
+    return buffer;
+  }
+
+  loadGrains() {
+    if (this.grains) return;
+    this.grains = [];
+    (window.GEARBOX_GRAINS || []).forEach((encoded, index) => {
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+      this.ctx.decodeAudioData(bytes.buffer, buffer => {
+        this.grains[index] = buffer;
+      }, () => {});
+    });
+  }
+
+  playStroke(output) {
+    const buffer = this.grains[this.strokeSide % 2];
+    this.strokeSide += 1;
+    if (!buffer) return;
+    const source = this.ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 0.97 + Math.random() * 0.06;
+    source.connect(output);
+    source.start(this.ctx.currentTime + 0.005);
+    source.onended = () => source.disconnect();
+  }
+
   makePopBuffers(flavor) {
     const ctx = this.ctx;
     const sr = ctx.sampleRate;
@@ -267,7 +314,6 @@
     this.load = 0;
     this.overrunMix = 0;
     this.popAccum = 0;
-    this.shudderAccum = 0;
     this.tipCooldown = 0;
     this.prevThrottle = 0;
   }
@@ -553,6 +599,25 @@
     g.sources.push(g.tireSrc);
 
     this.whineTeeth = engine.id === 'mazda' ? 13 : engine.id === 'audi' ? 11 : engine.id === 'ferrari' ? 17 : engine.id === 'p208' ? 14 : 12;
+    const boxGain = ctx.createGain();
+    boxGain.gain.value = 0;
+    boxGain.connect(this.masterIn);
+    this.loadGrains();
+    this.strokePhase = 0;
+    this.strokeSide = 0;
+    g.gearbox = { bus: boxGain, gain: boxGain.gain };
+
+    const pistonSource = ctx.createBufferSource();
+    const pistonGain = ctx.createGain();
+    pistonSource.buffer = this.makePistonBuffer();
+    pistonSource.loop = true;
+    pistonGain.gain.value = 0;
+    pistonSource.connect(pistonGain);
+    pistonGain.connect(this.masterIn);
+    pistonSource.start(now + 0.03);
+    g.sources.push(pistonSource);
+    g.piston = { rate: pistonSource.playbackRate, gain: pistonGain.gain };
+
     this.popBuffers = this.makePopBuffers(a.pops.flavor);
     this.graph = g;
   }
@@ -709,9 +774,9 @@
 
   playLimiterBang(engine, rpmNorm) {
     const level = engine.audio.pops.level;
-    this.playPop(engine.audio.pops.flavor, level * 1.18, rpmNorm, 0);
-    this.burst(this.ctx.currentTime + 0.004, 0.013, 'highpass', 2400, 0.8, 0.32 * level);
-    this.burst(this.ctx.currentTime + 0.028, 0.05, 'lowpass', 360, 0.8, 1.1 * level);
+    this.playPop(engine.audio.pops.flavor, level * 0.5, rpmNorm, 0);
+    this.burst(this.ctx.currentTime + 0.004, 0.013, 'highpass', 2400, 0.8, 0.14 * level);
+    this.burst(this.ctx.currentTime + 0.028, 0.05, 'lowpass', 360, 0.8, 0.5 * level);
   }
 
   playTipIn(rpmNorm) {
@@ -885,10 +950,10 @@
   }
 
   playShiftBang(rpmNorm) {
-    this.playPop(this.engine.audio.pops.flavor, 1.5, rpmNorm, 0.012);
+    this.playPop(this.engine.audio.pops.flavor, 0.7, rpmNorm, 0.012);
     const time = this.ctx.currentTime + 0.012;
-    this.burst(time, 0.13, 'lowpass', 340, 0.9, 2.2, 90);
-    this.burst(time, 0.05, 'bandpass', 1500, 0.8, 1.1, 600);
+    this.burst(time, 0.13, 'lowpass', 340, 0.9, 1.0, 90);
+    this.burst(time, 0.05, 'bandpass', 1500, 0.8, 0.45, 600);
   }
 
   scheduleDuck(cutTime) {
@@ -914,6 +979,9 @@
       switch (event.type) {
         case 'starter':
           this.startStarter(this.engine);
+          break;
+        case 'starteroff':
+          this.stopStarter(0.12);
           break;
         case 'catch':
           this.stopStarter(0.09);
@@ -1025,7 +1093,19 @@
       wSecond = Math.pow(t, 0.72);
     }
     const trim = a.trim ?? 1;
-    const unfuelled = !state.engineOn && !state.starting ? 0.55 : 1;
+    const unfuelled = state.engineOn && !state.starting ? 1 : state.starting && state.ignition ? 0.3 : 0;
+    const speed = Math.max(0, state.speed);
+    const unpowered = !state.engineOn && !state.ignition;
+    g.gearbox.gain.setTargetAtTime(unpowered ? smoothstep(0.3, 4, speed) * 0.75 : 0, now, 0.05);
+    g.piston.rate.setTargetAtTime(clamp(rpm / 1500, 0.2, 4), now, 0.03);
+    g.piston.gain.setTargetAtTime(unpowered ? smoothstep(60, 700, rpm) * 0.13 : 0, now, 0.04);
+    if (unpowered && speed > 0.3) {
+      this.strokePhase += dt * Math.min(14, 0.9 + speed * 0.35) * 2;
+      if (this.strokePhase >= 1) {
+        this.strokePhase %= 1;
+        this.playStroke(g.gearbox.bus);
+      }
+    }
     const levelScale = trim * (0.5 + 0.24 * rn + 0.46 * load) * (1 - 0.18 * overrun) * unfuelled;
     for (let i = 0; i < count; i += 1) {
       const layer = layers[i];
@@ -1108,31 +1188,20 @@
     this.prevThrottle = throttle;
 
     const pops = a.pops;
-    if (throttle > 0.5) this.popsLeft = 2 + Math.floor(Math.random() * 2);
+    if (throttle > 0.5) this.popsLeft = 1 + Math.floor(Math.random() * 2);
     if (state.overrun && rpm > pops.minRpm && !state.shifting && this.popsLeft > 0) {
       const intensity = clamp((rpm - pops.minRpm) / Math.max(1, redline - pops.minRpm), 0.15, 1);
       this.popAccum += dt * pops.rate * (0.55 + 0.75 * rn) * (0.4 + 0.6 * intensity);
       if (this.popAccum >= 1) {
         this.popAccum -= 1 + Math.random() * 0.5;
         if (this.popAccum < 0) this.popAccum = 0;
-        this.playPop(pops.flavor, pops.level * 0.55, rn, 0);
+        this.playPop(pops.flavor, pops.level * 0.28, rn, 0);
         this.popsLeft -= 1;
       }
     } else {
       this.popAccum = Math.min(this.popAccum, 0.7);
     }
 
-    if (!state.engineOn && !state.starting && rpm > 90 && rpm < 560) {
-      this.shudderAccum += dt * 9.5;
-      if (this.shudderAccum >= 1) {
-        this.shudderAccum -= 1;
-        const time = now + 0.004;
-        this.burst(time, 0.07, 'lowpass', 170, 0.9, 1.5 * (rpm / 560));
-        this.tone(time, 0.08, 'sine', 62, 40, 0.12 * (rpm / 560), 0.005);
-      }
-    } else {
-      this.shudderAccum = 0;
-    }
   }
 
   getLevel() {
