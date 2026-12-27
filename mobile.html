@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#06070a">
+  <meta name="description" content="Engine Simulator: fire up the Peugeot 106 Rallye, Audi Sport Quattro S1 E2, Mazda 787B, Ferrari F2004 and Peugeot 208 T16 Pikes Peak, with sound synchronised to engine rpm.">
+  <title>Engine Simulator</title>
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/fonts/fonts.css">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="mobile.css">
+</head>
+<body class="mobile" data-engine="peugeot">
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true">
+          <circle cx="22" cy="22" r="17" fill="none" stroke="currentColor" stroke-opacity="0.22" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="78 100" transform="rotate(145 22 22)"></circle>
+          <circle cx="22" cy="22" r="17" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" pathLength="100" stroke-dasharray="15 100" stroke-dashoffset="-63" transform="rotate(145 22 22)"></circle>
+          <path d="M22 22 L32.5 12.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round"></path>
+          <circle cx="22" cy="22" r="3.4" fill="var(--accent)"></circle>
+        </svg>
+        <div class="brand-text">
+          <span class="brand-name">Engine Simulator</span>
+        </div>
+      </div>
+
+      <nav class="engine-tabs" id="engineTabs" aria-label="Engine selection" data-i18n-aria="tabAria"></nav>
+
+      <div class="top-actions">
+        <div class="vu-meter" aria-hidden="true"><span id="vuBar"></span></div>
+        <button class="icon-btn" id="muteBtn" type="button" aria-label="Mute sound" aria-pressed="false" title="Mute sound (M)">
+          <svg class="icon-sound-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"></path>
+            <path d="M15.2 8.6a4.8 4.8 0 0 1 0 6.8M17.8 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"></path>
+            <path d="M15.6 9.2l5 5.6m0-5.6l-5 5.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path>
+          </svg>
+        </button>
+        <label class="volume" title="Volume" data-i18n-title="volumeTitle">
+          <span class="sr-only" data-i18n="volumeSr">Engine volume</span>
+          <input id="volume" type="range" min="0" max="100" step="1" value="75">
+        </label>
+        <button class="lang-btn" id="langBtn" type="button" aria-label="Language" title="Switch to French (L)">
+          <span class="lang-opt" data-lang="en">EN</span>
+          <span class="lang-opt" data-lang="fr">FR</span>
+        </button>
+        <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help and controls" title="Help (H)" data-i18n-aria="helpBtnAria" data-i18n-title="helpBtnTitle">?</button>
+      </div>
+    </header>
+
+    <main class="cockpit">
+      <section class="panel tacho-panel" aria-label="Rev counter and engine controls" data-i18n-aria="tachoPanelAria">
+        <div class="tacho-wrap">
+          <svg id="tacho" viewBox="0 0 440 440" role="img" aria-label="Rev counter" data-i18n-aria="tachoAria">
+            <defs>
+              <radialGradient id="dialGrad" cx="50%" cy="38%" r="72%">
+                <stop offset="0%" stop-color="#1b1f29"></stop>
+                <stop offset="55%" stop-color="#10131a"></stop>
+                <stop offset="100%" stop-color="#07090d"></stop>
+              </radialGradient>
+              <linearGradient id="bezelGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#2a2f3b"></stop>
+                <stop offset="45%" stop-color="#12151c"></stop>
+                <stop offset="100%" stop-color="#262b36"></stop>
+              </linearGradient>
+              <radialGradient id="hubGrad" cx="38%" cy="34%" r="75%">
+                <stop offset="0%" stop-color="#596070"></stop>
+                <stop offset="55%" stop-color="#1c2029"></stop>
+                <stop offset="100%" stop-color="#0a0c11"></stop>
+              </radialGradient>
+              <radialGradient id="dialShade" cx="50%" cy="50%" r="50%">
+                <stop offset="62%" stop-color="#000000" stop-opacity="0"></stop>
+                <stop offset="100%" stop-color="#000000" stop-opacity="0.55"></stop>
+              </radialGradient>
+            </defs>
+            <circle cx="220" cy="220" r="214" fill="url(#bezelGrad)" stroke="rgba(255,255,255,0.09)" stroke-width="1"></circle>
+            <circle cx="220" cy="220" r="203" fill="url(#dialGrad)" stroke="rgba(255,255,255,0.06)" stroke-width="1"></circle>
+            <circle cx="220" cy="220" r="203" fill="url(#dialShade)"></circle>
+            <circle cx="220" cy="220" r="190" fill="none" stroke="rgba(255,255,255,0.075)" stroke-width="8" pathLength="100" stroke-dasharray="69.444 100" stroke-linecap="round" transform="rotate(145 220 220)"></circle>
+            <circle id="redlineArc" cx="220" cy="220" r="196.5" fill="none" stroke="#ff3b30" stroke-width="4.5" pathLength="100" stroke-dasharray="10 100" stroke-linecap="round" transform="rotate(145 220 220)" opacity="0.9"></circle>
+            <circle id="progressArc" cx="220" cy="220" r="190" fill="none" stroke="var(--accent)" stroke-width="8" pathLength="100" stroke-dasharray="0 100" stroke-linecap="round" transform="rotate(145 220 220)"></circle>
+            <g id="tachoScale"></g>
+            <g id="shiftLeds"></g>
+            <circle cx="220" cy="220" r="92" fill="none" stroke="rgba(255,255,255,0.045)" stroke-width="1"></circle>
+            <g id="needleGroup">
+              <path d="M217.2 240 L219.2 72 L220 44 L220.8 72 L222.8 240 Z" fill="var(--accent)"></path>
+              <rect x="217.4" y="52" width="5.2" height="15" rx="2.6" fill="#ffffff" opacity="0.92"></rect>
+              <circle cx="220" cy="220" r="25" fill="#0a0c11" stroke="rgba(255,255,255,0.08)" stroke-width="1"></circle>
+              <circle cx="220" cy="220" r="14" fill="url(#hubGrad)" stroke="rgba(255,255,255,0.14)" stroke-width="1"></circle>
+              <circle cx="220" cy="220" r="4.2" fill="var(--accent)"></circle>
+            </g>
+          </svg>
+          <div class="tacho-readout">
+            <div class="rpm-digits"><span id="rpmValue">0</span><small data-i18n="rpmUnit">rpm</small></div>
+            <div class="readout-main">
+              <div class="speed-block">
+                <span id="speedValue">0</span>
+                <small>km/h</small>
+              </div>
+              <div class="gear-block" id="gearBlock">
+                <small data-i18n="gearBlockLabel">Gear</small>
+                <span id="gearValue">N</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tacho-actions">
+          <button class="btn-start" id="startBtn" type="button">
+            <span class="btn-start-led" aria-hidden="true"></span>
+            <span class="btn-start-text">
+              <strong id="startBtnLabel">Start engine</strong>
+              <small id="startBtnHint">Press E or click</small>
+            </span>
+          </button>
+          <button class="btn-reset" id="resetBtn" type="button" title="Reset the simulation (R)" aria-label="Reset the simulation" data-i18n-title="resetTitle" data-i18n-aria="resetAria">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8.5A8 8 0 1 1 4 14M5 8.5V4m0 4.5h4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel scene-panel" aria-label="Driving scene" data-i18n-aria="scenePanelAria">
+        <canvas id="sceneCanvas"></canvas>
+        <div class="trans-bar">
+            <button class="mode-btn" id="transBtn" type="button"></button>
+            <button class="mode-btn" id="clutchBtn" type="button"></button>
+          </div>
+          <div class="scene-overlay scene-top">
+          <div class="scene-tag">
+            <span class="scene-pin" aria-hidden="true"></span>
+            <div>
+              <strong id="scenePlace">Provence coast road</strong>
+              <span id="sceneMoment">Summer dusk</span>
+            </div>
+          </div>
+          <div class="chrono" id="chronoBox">
+            <span class="chrono-label">0–100 km/h</span>
+            <strong id="chronoValue">—</strong>
+            <span class="chrono-best" id="chronoBest">Best —</span>
+          </div>
+        </div>
+        <div class="scene-overlay scene-bottom">
+          <div class="status-chips" aria-live="off">
+            <span class="chip chip-warn" id="chipSlip" data-i18n="chipSlip">Wheelspin</span>
+            <span class="chip chip-danger" id="chipLimiter" data-i18n="chipLimiter">Limiter</span>
+            <span class="chip chip-accent" id="chipBoost" data-i18n="chipTurbo">Turbo</span>
+            <span class="chip" id="chipShift">Shift</span>
+            <span class="chip chip-clutch" id="chipClutch" data-i18n="chipClutch">Clutch</span>
+          </div>
+          <div class="scene-keys" aria-hidden="true">
+            <kbd>Z</kbd> <span data-i18n="keyThrottle">throttle</span>
+            <kbd>S</kbd> <span data-i18n="keyBrake">brake</span>
+            <kbd>Q</kbd><kbd>D</kbd> <span data-i18n="keyGears">gears</span>
+            <kbd>E</kbd> <span data-i18n="keyEngine">engine</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel telemetry-panel" aria-label="Telemetry" data-i18n-aria="telePanelAria">
+        <div class="panel-head">
+          <h2 data-i18n="teleTitle">Telemetry</h2>
+          <span class="panel-meta" id="teleMeta">Live</span>
+        </div>
+        <div class="metric-grid">
+          <div class="metric m-torque">
+            <span class="metric-label" data-i18n="metricTorque">Torque</span>
+            <div class="metric-value"><strong id="metricTorque">0</strong><small>Nm</small></div>
+            <div class="metric-bar"><i id="barTorque"></i></div>
+          </div>
+          <div class="metric m-power">
+            <span class="metric-label" data-i18n="metricPower">Power</span>
+            <div class="metric-value"><strong id="metricPower">0</strong><small id="metricPowerUnit" data-i18n="metricPowerUnit">hp</small></div>
+            <div class="metric-bar"><i id="barPower"></i></div>
+          </div>
+          <div class="metric m-boost">
+            <span class="metric-label" id="metricBoostLabel">Intake</span>
+            <div class="metric-value"><strong id="metricBoost">100</strong><small id="metricBoostUnit">kPa</small></div>
+            <div class="metric-bar"><i id="barBoost"></i></div>
+          </div>
+          <div class="metric m-coolant">
+            <span class="metric-label" data-i18n="metricCoolant">Coolant</span>
+            <div class="metric-value"><strong id="metricCoolant">54</strong><small>°C</small></div>
+            <div class="metric-bar"><i id="barCoolant"></i></div>
+          </div>
+        </div>
+        <p class="tagline" id="tagline"></p>
+      </section>
+    </main>
+
+    <section class="dock" aria-label="Driving controls" data-i18n-aria="dockAria">
+      <div class="panel pedals-panel">
+        <div class="panel-head">
+          <h2 data-i18n="pedalsTitle">Pedals</h2>
+          <span class="panel-meta" data-i18n="pedalsMeta">Keyboard · Touch</span>
+        </div>
+        <div class="pedals">
+          <button class="pedal pedal-clutch" id="clutchPedal" type="button">
+            <span class="pedal-fill" aria-hidden="true"></span>
+            <span class="pedal-top"><span class="pedal-name" data-i18n="clutchName">Clutch</span><span class="pedal-key">C / ⇧</span></span>
+            <span class="pedal-value"><strong id="clutchValue">0</strong><small>%</small></span>
+          </button>
+          <button class="pedal pedal-brake" id="brakePedal" type="button" aria-label="Brake: hold S or the down arrow" data-i18n-aria="brakeAria">
+            <span class="pedal-fill" aria-hidden="true"></span>
+            <span class="pedal-top"><span class="pedal-name" data-i18n="brakeName">Brake</span><span class="pedal-key">S / ↓</span></span>
+            <span class="pedal-value"><strong id="brakeValue">0</strong><small>%</small></span>
+          </button>
+          <button class="pedal pedal-throttle" id="throttlePedal" type="button" aria-label="Throttle: hold Z, W or the up arrow" data-i18n-aria="throttleAria">
+            <span class="pedal-fill" aria-hidden="true"></span>
+            <span class="pedal-top"><span class="pedal-name" data-i18n="throttleName">Throttle</span><span class="pedal-key">Z / ↑</span></span>
+            <span class="pedal-value"><strong id="throttleValue">0</strong><small>%</small></span>
+          </button>
+        </div>
+      </div>
+
+      <div class="panel gears-panel">
+        <div class="panel-head">
+          <h2 data-i18n="gearsTitle">Gearbox</h2>
+          <span class="panel-meta" id="gearboxMeta">5 gears · FWD · auto clutch</span>
+        </div>
+        <div class="shifter">
+          <button class="shift-btn" id="shiftDownBtn" type="button" aria-label="Shift down (Q or left arrow)" data-i18n-aria="shiftDownAria">
+            <span class="shift-glyph" aria-hidden="true">−</span>
+            <span>Q / ←</span>
+          </button>
+          <div class="gear-display" id="gearDisplay">
+            <span class="gear-caption" data-i18n="gearCaption">Engaged gear</span>
+            <span id="gearBig">N</span>
+            <span class="gear-state" id="gearState">Neutral</span>
+          </div>
+          <button class="shift-btn" id="shiftUpBtn" type="button" aria-label="Shift up (D or right arrow)" data-i18n-aria="shiftUpAria">
+            <span class="shift-glyph" aria-hidden="true">+</span>
+            <span>D / →</span>
+          </button>
+        </div>
+        <div class="gear-pills" id="gearPills"></div>
+      </div>
+
+      <div class="panel specs-panel">
+        <div class="panel-head">
+          <h2 data-i18n="specsTitle">Spec sheet</h2>
+          <span class="panel-meta" id="specsMeta">106 Rallye</span>
+        </div>
+        <dl class="spec-grid" id="specGrid"></dl>
+      </div>
+    </section>
+  </div>
+
+  <div class="modal" id="helpModal" hidden>
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
+      <button class="modal-close" type="button" data-close aria-label="Close help" data-i18n-aria="helpClose">×</button>
+      <span class="eyebrow" data-i18n="helpEyebrow">How it works</span>
+      <h2 id="helpTitle" data-i18n="helpTitle">Take the wheel</h2>
+      <p class="modal-lead" data-i18n="helpLead">Five legendary engines, one goal: make them sing. The sound is built from real recordings cut into loops by rpm, locked to the rev counter in real time, phase-aligned, with intake, exhaust and turbo effects.</p>
+      <div class="help-grid">
+        <div class="help-col">
+          <h3 data-i18n="helpKeyboard">Keyboard</h3>
+          <dl class="keymap">
+            <div><dt><kbd>Z</kbd> <kbd>W</kbd> <kbd>↑</kbd></dt><dd data-i18n="keyThrottleAct">Throttle</dd></div>
+            <div><dt><kbd>S</kbd> <kbd>↓</kbd></dt><dd data-i18n="keyBrakeAct">Brake</dd></div>
+            <div><dt><kbd>Q</kbd> <kbd>A</kbd> <kbd>←</kbd></dt><dd data-i18n="keyShiftDown">Shift down</dd></div>
+            <div><dt><kbd>D</kbd> <kbd>→</kbd></dt><dd data-i18n="keyShiftUp">Shift up</dd></div>
+            <div><dt><kbd>N</kbd></dt><dd data-i18n="keyNeutral">Neutral</dd></div>
+            <div><dt><kbd>E</kbd></dt><dd data-i18n="keyEngineAct">Start or stop the engine</dd></div>
+            <div><dt><kbd>R</kbd></dt><dd data-i18n="keyReset">Reset the simulation</dd></div>
+            <div><dt><kbd>M</kbd></dt><dd data-i18n="keyMute">Mute or unmute the sound</dd></div>
+            <div><dt><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></dt><dd data-i18n="keyEngines">Switch engine</dd></div>
+            <div><dt><kbd>L</kbd></dt><dd data-i18n="keyLanguage">Switch language</dd></div>
+            <div><dt><kbd>H</kbd> <kbd>?</kbd></dt><dd data-i18n="keyHelp">Show this help</dd></div>
+          </dl>
+        </div>
+        <div class="help-col">
+          <h3 data-i18n="helpWheel">Behind the wheel</h3>
+          <ul class="help-list">
+            <li><strong data-i18n="helpPedalsStrong">Pedals</strong> <span data-i18n="helpPedalsText">Hold with a finger or the mouse, or use the keyboard.</span></li>
+            <li><strong data-i18n="helpClutchStrong">Automatic clutch</strong> <span data-i18n="helpClutchText">Shift gears freely: launches and clutch slip are handled for you. The Ferrari and the 208 T16 use paddle-shift sequential gearboxes that swap ratios in an instant.</span></li>
+            <li><strong data-i18n="helpLimiterStrong">Limiter</strong> <span data-i18n="helpLimiterText">The engine cuts ignition at its maximum rpm. A downshift that would over-rev it is refused.</span></li>
+            <li><strong data-i18n="helpChronoStrong">0–100 km/h timer</strong> <span data-i18n="helpChronoText">It starts by itself on a standing start with the throttle floored, and keeps your best time.</span></li>
+            <li><strong data-i18n="helpPopsStrong">Exhaust theatre</strong> <span data-i18n="helpPopsText">Lift off at high rpm to hear the pops. On the Audi and the 208 T16, snap the throttle shut to trigger the turbo blow-off valve.</span></li>
+            <li><strong data-i18n="helpTopStrong">Ferrari F2004</strong> <span data-i18n="helpTopText">A Formula 1 V10 that screams to 18,600 rpm: work through seven gears and watch the shift lights. The Peugeot 208 T16 adds 875 hp of twin-turbo V6 in 875 kg, with a 0–100 km/h sprint in under two seconds.</span></li>
+          </ul>
+        </div>
+      </div>
+      <div class="help-sound">
+        <span class="help-sound-mark" aria-hidden="true"></span>
+        <p data-i18n="helpSound">Headphones or decent speakers recommended: the engine fires up on the first click on “Start engine”, and every input answers back in sound.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript>
+    <div class="noscript" data-i18n="noscript">This simulator needs JavaScript to run.</div>
+  </noscript>
+  <script src="js/loops-data.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/engines.js"></script>
+  <script src="js/simulator.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/scene.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "name": "engine-simulator",
+  "version": "1.2.0",
+  "private": true,
+  "description": "Engine Simulator with the Peugeot 106 Rallye, Audi Sport Quattro S1 E2, Mazda 787B, Ferrari F2004 and Peugeot 208 T16 Pikes Peak.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "lan": "node server.mjs --lan"
+  }
+}
