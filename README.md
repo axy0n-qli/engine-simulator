@@ -4,6 +4,8 @@ Browser-based engine simulator with real engine sounds, manual and automatic gea
 
 ## Run
 
+You can use it at [this website](https://axy0n-qli.github.io/engine-simulator/) or run in local :
+
 Open `index.html` in your browser, or use the local server (Node.js 18+):
 
 ```bash
