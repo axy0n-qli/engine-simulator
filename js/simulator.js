@@ -286,12 +286,12 @@
       this.clutch = 1;
     } else {
       let target = 1 - depth;
-      const releaseTime = !input.clutchSlow ? 0.06 : input.throttle > 0.05 ? 0.15 : 2.5;
+      const releaseTime = 0.06;
       this.clutch = target < this.clutch ? Math.max(target, this.clutch - dt / 0.08) : Math.min(target, this.clutch + dt / releaseTime);
     }
     const manual = this.manualClutch;
     const free = manual && this.clutch <= 0.25;
-    const released = manual && depth < 0.05 && (!input.clutchSlow || input.throttle > 0.05);
+    const released = manual && depth < 0.05;
     this.releasedTime = released && this.gear > 0 && this.shiftTimer <= 0 && !this.locked ? this.releasedTime + dt : 0;
     this.autoShift(dt);
 

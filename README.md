@@ -33,4 +33,4 @@ Switch the ignition on, then press the starter. Cutting the ignition while rolli
 | Language | `L` |
 | Mute / reset / help | `M` / `R` / `H` |
 
-On a phone, use the on-screen buttons. Slide down on the clutch pedal to release it gradually.
+With the clutch key, releasing is instant: at a standstill without revs the engine stalls. On a phone, use the on-screen buttons; slide down on the clutch pedal to release it gradually.

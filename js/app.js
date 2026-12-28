@@ -210,16 +210,13 @@ function driveModes() {
 }
 
 const clutchLevels = new Map();
-let clutchSlow = false;
 
 function rawClutch() {
   if (hasCode(CLUTCH_CODES)) {
-    clutchSlow = true;
     return 1;
   }
   let depth = 0;
   state.pointerClutch.forEach(id => {
-    clutchSlow = false;
     depth = Math.max(depth, clutchLevels.has(id) ? clutchLevels.get(id) : 1);
   });
   return depth;
@@ -996,7 +993,7 @@ function frame(now) {
 
   syncModes();
   syncIgnition();
-  sim.update(dt, { throttle, brake, clutch: rawClutch(), clutchSlow, ...driveModes() });
+  sim.update(dt, { throttle, brake, clutch: rawClutch(), ...driveModes() });
   const simState = sim.getState();
   const events = sim.takeEvents();
   handleAppEvents(events);
