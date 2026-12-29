@@ -196,6 +196,7 @@ function rawBrake() {
 }
 
 function clearInputs() {
+  releaseAllStarters();
   state.keys.clear();
   state.pointerThrottle.clear();
   state.pointerBrake.clear();
@@ -466,7 +467,8 @@ function selectEngine(id, user = false) {
 
 function updateStartButton(simState) {
   let mode = 'off';
-  if (state.preparing) mode = 'loading';
+  if (simState.starterBurnt) mode = 'burnt';
+  else if (state.preparing) mode = 'loading';
   else if (simState.starting) mode = 'starting';
   else if (simState.engineOn) mode = 'running';
   if (mode === state.startUi && !state.startUiForced) return;
@@ -482,6 +484,9 @@ function updateStartButton(simState) {
   } else if (mode === 'running') {
     setText(el.startBtnLabel, t('startRunning'));
     setText(el.startBtnHint, t('startRunningHint'));
+  } else if (mode === 'burnt') {
+    setText(el.startBtnLabel, t('startBurnt'));
+    setText(el.startBtnHint, t('startBurntHint'));
   } else {
     setText(el.startBtnLabel, t('startOff'));
     setText(el.startBtnHint, t('startOffHint'));
@@ -525,13 +530,81 @@ async function withAudio(action) {
   updateStartButton(sim.getState());
 }
 
-function pressStarter() {
-  if (sim.engineOn) {
-    if (audio.ctx) audio.playGrind();
-    return;
-  }
-  if (sim.starting) return;
-  withAudio(() => sim.startEngine());
+function bindMobileExtras() {
+  if (!document.body.classList.contains('mobile')) return;
+  const info = $('infoBtn');
+  const fullscreen = $('fullscreenBtn');
+  const root = document.documentElement;
+  const sheet = document.querySelector('.specs-panel');
+  sheet.append($('tagline'), document.querySelector('.scene-tag'), $('gearboxMeta'), document.querySelector('.volume'));
+  info.addEventListener('click', () => {
+    document.body.classList.toggle('show-specs');
+  });
+  if (!root.requestFullscreen) fullscreen.hidden = true;
+  fullscreen.addEventListener('click', async () => {
+    try {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen();
+        return;
+      }
+      await root.requestFullscreen();
+      await screen.orientation.lock('landscape');
+    } catch (error) {
+      return;
+    }
+  });
+  window.matchMedia('(orientation: portrait)').addEventListener('change', event => {
+    if (event.matches) clearInputs();
+  });
+}
+
+const starterHolds = new Set();
+
+function pressStarter(id = 'api') {
+  if (starterHolds.has(id)) return;
+  const first = starterHolds.size === 0;
+  starterHolds.add(id);
+  if (!first) return;
+  withAudio(() => {
+    if (starterHolds.size > 0) sim.startEngine();
+  });
+}
+
+function releaseStarter(id = 'api') {
+  if (!starterHolds.delete(id) || starterHolds.size > 0) return;
+  sim.releaseStarter();
+  updateStartButton(sim.getState());
+}
+
+function releaseAllStarters() {
+  for (const id of Array.from(starterHolds)) releaseStarter(id);
+}
+
+function bindStarter(button) {
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    try {
+      button.setPointerCapture(event.pointerId);
+    } catch (error) {
+      return pressStarter(`p${event.pointerId}`);
+    }
+    pressStarter(`p${event.pointerId}`);
+  });
+  const release = event => releaseStarter(`p${event.pointerId}`);
+  button.addEventListener('pointerup', release);
+  button.addEventListener('pointercancel', release);
+  button.addEventListener('lostpointercapture', release);
+  button.addEventListener('contextmenu', event => event.preventDefault());
+  button.addEventListener('keydown', event => {
+    if (event.code !== 'Space' && event.code !== 'Enter') return;
+    event.preventDefault();
+    if (!event.repeat) pressStarter('button');
+  });
+  button.addEventListener('keyup', event => {
+    if (event.code === 'Space' || event.code === 'Enter') releaseStarter('button');
+  });
+  button.addEventListener('blur', () => releaseStarter('button'));
 }
 
 function toggleIgnition() {
@@ -551,6 +624,8 @@ function syncIgnition() {
 }
 
 function resetSim() {
+  releaseAllStarters();
+  audio.stopStarter();
   sim.reset();
   state.startUi = '';
   state.shiftUi = '';
@@ -652,6 +727,8 @@ function handleAppEvents(events) {
     if (event.type === 'deny') flashDeny();
     else if (event.type === 'grind' || event.type === 'needclutch') flashDeny('needClutch');
     else if (event.type === 'stall') showToast(t('stalled'), 2600);
+    else if (event.type === 'starterhot') showToast(t('starterHot'), 2600);
+    else if (event.type === 'starterburnt' || event.type === 'starterdead') showToast(t('startBurntHint'), 3200);
     else if (event.type === 'chrono') {
       const time = event.time;
       const previous = Number(bests[engine.id]);
@@ -783,7 +860,7 @@ function bindEvents() {
         toggleIgnition();
         break;
       case 'KeyE':
-        pressStarter();
+        if (!event.repeat) pressStarter('key');
         break;
       case 'KeyM':
         toggleMute();
@@ -826,6 +903,7 @@ function bindEvents() {
 
   window.addEventListener('keyup', event => {
     state.keys.delete(event.code);
+    if (event.code === 'KeyE') releaseStarter('key');
   });
 
   window.addEventListener('blur', clearInputs);
@@ -836,7 +914,8 @@ function bindEvents() {
     resumeAudio();
   });
 
-  el.startBtn.addEventListener('click', pressStarter);
+  bindStarter(el.startBtn);
+  bindMobileExtras();
   el.ignBtn.addEventListener('click', toggleIgnition);
   el.resetBtn.addEventListener('click', resetSim);
   el.muteBtn.addEventListener('click', toggleMute);

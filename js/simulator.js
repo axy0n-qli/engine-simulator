@@ -56,6 +56,13 @@
     this.power = 0;
     this.overrun = false;
     this.coolant = 54;
+    this.starterHeld = false;
+    this.starterHeat = 0;
+    this.starterBurnt = false;
+    this.starterWarned = false;
+    this.crankProgress = 0;
+    this.crankNeed = 1;
+    this.overrunTime = 0;
     this.chrono = null;
     this.chronoDone = false;
     this.lastChrono = null;
@@ -69,8 +76,51 @@
     return events;
   }
 
+  releaseStarter() {
+    this.starterHeld = false;
+    if (!this.starting) return;
+    this.starting = false;
+    this.events.push({ type: 'starteroff' });
+  }
+
+  updateStarter(dt) {
+    const limit = this.engine.audio.starter.limit;
+    const overrun = this.starterHeld && this.engineOn;
+    this.overrunTime = overrun ? this.overrunTime + dt : 0;
+    if (this.starting) {
+      this.starterHeat += dt;
+    } else if (this.overrunTime > 0.4) {
+      this.starterHeat += dt * 1.6;
+      if (Math.floor(this.overrunTime / 0.24) !== Math.floor((this.overrunTime - dt) / 0.24)) {
+        this.events.push({ type: 'startergrind' });
+      }
+    } else {
+      this.starterHeat = Math.max(0, this.starterHeat - dt * (limit / 35));
+    }
+    if (this.starterHeat < limit * 0.5) this.starterWarned = false;
+    if (!this.starterBurnt && !this.starterWarned && this.starterHeat >= limit * 0.7) {
+      this.starterWarned = true;
+      this.events.push({ type: 'starterhot' });
+    }
+    if (!this.starterBurnt && this.starterHeat >= limit) {
+      this.starterBurnt = true;
+      this.starting = false;
+      this.starterHeld = false;
+      this.events.push({ type: 'starterburnt' });
+    }
+  }
+
   startEngine() {
-    if (this.engineOn || this.starting) return false;
+    if (this.starting) return false;
+    if (this.starterBurnt) {
+      this.events.push({ type: 'starterdead' });
+      return false;
+    }
+    if (this.engineOn) {
+      this.starterHeld = true;
+      this.events.push({ type: 'startergrind' });
+      return false;
+    }
     if (this.manualClutch && this.gear > 0 && !this.clutchDown && !this.motoring) {
       this.events.push({ type: 'needclutch' });
       return false;
@@ -78,6 +128,10 @@
     if (this.motoring) return false;
     this.stalled = false;
     this.starting = true;
+    this.starterHeld = true;
+    this.crankProgress = 0;
+    const cold = 1 + clamp((80 - this.coolant) / 60, 0, 1) * 0.9;
+    this.crankNeed = this.engine.audio.starter.crank * cold * (0.85 + Math.random() * 0.3);
     this.starterTime = 0;
     this.crankPhase = 0.999;
     this.limiterCut = false;
@@ -294,11 +348,14 @@
     const released = manual && depth < 0.05;
     this.releasedTime = released && this.gear > 0 && this.shiftTimer <= 0 && !this.locked ? this.releasedTime + dt : 0;
     this.autoShift(dt);
+    this.updateStarter(dt);
 
     if (this.starting) {
       const starter = this.engine.audio.starter;
+      const strength = this.starterHeat > starter.limit * 0.6 ? 0.7 : 1;
       this.starterTime += dt;
-      this.crankPhase += dt * starter.crankRate;
+      this.crankProgress += dt * strength;
+      this.crankPhase += dt * starter.crankRate * strength;
       if (this.crankPhase >= 1) {
         this.crankPhase -= 1;
         this.events.push({ type: 'crank' });
@@ -307,15 +364,11 @@
       this.coast(dt);
       this.travel += this.speed * dt;
       this.afterStep(dt);
-      if (this.starterTime >= starter.duration) {
+      if (this.ignition && this.crankProgress >= this.crankNeed) {
         this.starting = false;
-        if (this.ignition) {
-          this.engineOn = true;
-          this.rpm = p.idleRpm * (1.55 + 0.35 * this.throttle);
-          this.events.push({ type: 'catch' });
-        } else {
-          this.events.push({ type: 'starteroff' });
-        }
+        this.engineOn = true;
+        this.rpm = p.idleRpm * (1.55 + 0.35 * this.throttle);
+        this.events.push({ type: 'catch' });
       }
       return;
     }
@@ -659,6 +712,8 @@
     const rpmNorm = clamp(this.rpm / p.redline, 0, 1.2);
     return {
       engineOn: this.engineOn,
+      starterHeat: this.starterHeat / this.engine.audio.starter.limit,
+      starterBurnt: this.starterBurnt,
       ignition: this.ignition,
       starting: this.starting,
       rpm: this.rpm,

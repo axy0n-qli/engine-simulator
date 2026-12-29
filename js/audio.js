@@ -877,7 +877,6 @@
     const gain = ctx.createGain();
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(0.05, now + 0.05);
-    gain.gain.setValueAtTime(0.05, now + starter.duration);
     const osc1 = ctx.createOscillator();
     osc1.type = 'sawtooth';
     osc1.frequency.setValueAtTime(starter.whine * 0.9, now);
@@ -979,6 +978,13 @@
       switch (event.type) {
         case 'starter':
           this.startStarter(this.engine);
+          break;
+        case 'startergrind':
+          this.playGrind();
+          break;
+        case 'starterburnt':
+          this.stopStarter(0.3);
+          this.playStall();
           break;
         case 'starteroff':
           this.stopStarter(0.12);

@@ -14,14 +14,14 @@ Then open <http://localhost:5173>. Use `npm run lan` to reach it from a phone on
 
 ## Starting
 
-Switch the ignition on, then press the starter. Cutting the ignition while rolling in gear leaves only the gearbox audible; switching it back on restarts it.
+Switch the ignition on, then hold the starter until the engine fires. A cold engine takes longer; holding too long burns the starter, which Reset repairs. Cutting the ignition while rolling in gear leaves only the gearbox audible; switching it back on restarts it.
 
 ## Controls
 
 | Action | Keys |
 | --- | --- |
 | Ignition and injection | `I` |
-| Electric starter | `E` |
+| Electric starter (hold) | `E` |
 | Throttle | `Z`, `W` or `↑` |
 | Brake | `S` or `↓` |
 | Clutch | `C` or `Shift` |

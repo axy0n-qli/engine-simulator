@@ -51,6 +51,8 @@
           <span class="lang-opt" data-lang="en">EN</span>
           <span class="lang-opt" data-lang="fr">FR</span>
         </button>
+        <button class="icon-btn" id="infoBtn" type="button" aria-label="Spec sheet" data-i18n-aria="infoAria"><strong>i</strong></button>
+        <button class="icon-btn" id="fullscreenBtn" type="button" aria-label="Full screen" data-i18n-aria="fullscreenAria"><strong>⛶</strong></button>
         <button class="icon-btn help-btn" id="helpBtn" type="button" aria-label="Help and controls" title="Help (H)" data-i18n-aria="helpBtnAria" data-i18n-title="helpBtnTitle">?</button>
       </div>
     </header>
@@ -258,7 +260,12 @@
     </section>
   </div>
 
-  <div class="modal" id="helpModal" hidden>
+  <div class="rotate-screen" role="alert">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"></rect></svg>
+      <strong data-i18n="rotatePhone">Rotate your phone to landscape</strong>
+    </div>
+
+    <div class="modal" id="helpModal" hidden>
     <div class="modal-backdrop" data-close></div>
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="helpTitle">
       <button class="modal-close" type="button" data-close aria-label="Close help" data-i18n-aria="helpClose">×</button>
