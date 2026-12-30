@@ -10,24 +10,28 @@ body.mobile .app {
   height: 100dvh;
   margin: 0;
   padding: max(5px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(5px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
-  grid-template-columns: 19% minmax(0, 1fr) minmax(0, 1.2fr) 19%;
-  grid-template-rows: 40px minmax(0, 1fr) minmax(0, 1fr) 50px;
-  grid-template-areas:
-    "top top top top"
-    "up tacho scene throttle"
-    "down tacho scene throttle"
-    "brake tele tele throttle";
-}
-body.mobile.clutch-manual .app {
-  grid-template-columns: 15% 13% minmax(0, 1fr) minmax(0, 1.15fr) 19%;
+  grid-template-columns: 15% 18% minmax(0, 1fr) 17% 15%;
+  grid-template-rows: 40px repeat(6, minmax(0, 1fr));
   grid-template-areas:
     "top top top top top"
-    "clutch brake tacho scene up"
-    "clutch brake tacho scene down"
-    "clutch brake tele tele throttle";
-  grid-template-rows: 40px minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.9fr);
+    "brake throttle tacho gear up"
+    "brake throttle tacho gear up"
+    "brake throttle tacho tele up"
+    "brake throttle tacho tele down"
+    "brake throttle scene tele down"
+    "brake throttle scene tele down";
 }
-body.mobile.clutch-manual .telemetry-panel { align-self: end; height: 50px; }
+body.mobile.clutch-manual .app {
+  grid-template-columns: 11% 11% 14% minmax(0, 1fr) 15% 14%;
+  grid-template-areas:
+    "top top top top top top"
+    "clutch brake throttle tacho gear up"
+    "clutch brake throttle tacho gear up"
+    "clutch brake throttle tacho tele up"
+    "clutch brake throttle tacho tele down"
+    "clutch brake throttle scene tele down"
+    "clutch brake throttle scene tele down";
+}
 
 body.mobile .cockpit,
 body.mobile .dock,
@@ -40,7 +44,6 @@ body.mobile .vu-meter,
 body.mobile .volume,
 body.mobile .pedals-panel .panel-head,
 body.mobile .gears-panel .panel-head,
-body.mobile .gear-display,
 body.mobile .gear-pills,
 body.mobile .telemetry-panel .panel-head,
 body.mobile .scene-keys,
@@ -138,28 +141,60 @@ body.mobile.show-specs .specs-panel * { touch-action: pan-y; }
   body.mobile .mode-btn { min-height: 26px; }
 }
 
-body.mobile .app {
-  grid-template-rows: 40px repeat(4, minmax(0, 1fr)) 50px;
-  grid-template-areas:
-    "top top top top"
-    "up tacho scene throttle"
-    "down tacho scene throttle"
-    "brake tacho scene throttle"
-    "brake tacho scene throttle"
-    "brake tele tele throttle";
-}
-body.mobile.clutch-manual .app {
-  grid-template-rows: 40px repeat(4, minmax(0, 1fr)) 50px;
-  grid-template-areas:
-    "top top top top top"
-    "clutch brake tacho scene up"
-    "clutch brake tacho scene down"
-    "clutch brake tacho scene throttle"
-    "clutch brake tacho scene throttle"
-    "clutch brake tele tele throttle";
-}
 body.mobile .specs-panel .tagline { margin: 10px 0 8px; }
 body.mobile .specs-panel .scene-tag { display: inline-flex; position: static; margin-right: 12px; }
 body.mobile .specs-panel .panel-meta { display: inline-block; }
 body.mobile .specs-panel .volume { display: flex; margin-top: 10px; }
 body.mobile .specs-panel .volume input { touch-action: pan-x; flex: 1; }
+
+body.mobile .gear-display { grid-area: gear; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0; min-width: 0; min-height: 0; margin: 0; padding: 2px; overflow: hidden; text-align: center; }
+body.mobile .gear-display * { margin: 0; line-height: 1.1; }
+body.mobile .gear-display strong { font-size: 34px; line-height: 1; }
+body.mobile .gear-display span, body.mobile .gear-display small { font-size: 9px; }
+body.mobile .metric-grid { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+body.mobile .metric { padding: 1px 8px; }
+body.mobile .chrono { padding: 4px 8px; min-width: 0; }
+body.mobile .chrono * { margin: 0; line-height: 1.15; }
+body.mobile .chrono strong { font-size: 16px; }
+body.mobile .chrono span, body.mobile .chrono small { font-size: 9px; }
+@media (max-width: 720px) {
+  body.mobile .mode-btn { font-size: 9px; padding: 3px 6px; }
+}
+
+body.mobile .app,
+body.mobile.clutch-manual .app {
+  grid-template-columns: 11.5% 11.5% minmax(0, 1fr) 11.5% 15.5%;
+  grid-template-rows: 40px repeat(5, minmax(0, 1fr)) 50px;
+}
+body.mobile .app,
+body.mobile.clutch-manual .app { grid-template-columns: 11% 11% minmax(0, 1fr) minmax(0, 1.1fr) 11% 15%; }
+body.mobile .app {
+  grid-template-areas:
+    "top top top top top top"
+    "down up tacho scene throttle throttle"
+    "down up tacho scene throttle throttle"
+    "brake brake tacho scene throttle throttle"
+    "brake brake tacho scene throttle throttle"
+    "brake brake tacho scene throttle throttle"
+    "brake brake tele tele throttle throttle";
+}
+body.mobile.clutch-manual .app {
+  grid-template-areas:
+    "top top top top top top"
+    "clutch clutch tacho scene down up"
+    "clutch clutch tacho scene down up"
+    "clutch clutch tacho scene brake throttle"
+    "clutch clutch tacho scene brake throttle"
+    "clutch clutch tacho scene brake throttle"
+    "clutch clutch tele tele brake throttle";
+}
+body.mobile .gear-display { display: none; }
+body.mobile .metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: 100%; }
+body.mobile .metric { padding: 1px 5px; }
+body.mobile .pedal .pedal-top { justify-content: center; }
+body.mobile .pedal-name { font-size: 14px; }
+body.mobile .scene-panel { min-height: 0; }
+
+@media (max-width: 720px) {
+  body.mobile .trans-bar { top: auto; bottom: 6px; }
+}
