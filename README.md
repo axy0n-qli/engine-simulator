@@ -16,6 +16,13 @@ Then open <http://localhost:5173>. Use `npm run lan` to reach it from a phone on
 
 Switch the ignition on, then hold the starter until the engine fires. A cold engine takes longer; holding too long burns the starter, which Reset repairs. Cutting the ignition while rolling in gear leaves only the gearbox audible; switching it back on restarts it.
 
+## Damage
+
+- Downshifting too early over-revs the engine: it loses power, then blows.
+- On the H-pattern cars with manual clutch, shifting without the clutch grinds and eventually breaks the gearbox, unless the revs match.
+- Slipping the clutch hard with the throttle open overheats it.
+- Reset repairs the car.
+
 ## Controls
 
 | Action | Keys |

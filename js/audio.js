@@ -925,6 +925,16 @@
     }
   }
 
+  playBlown() {
+    const time = this.ctx.currentTime + 0.01;
+    this.stopStarter(0.1);
+    this.playPop('bang', 1.4, 0.8, 0);
+    this.burst(time, 0.5, 'lowpass', 700, 0.8, 2.6, 60);
+    for (let i = 0; i < 9; i += 1) {
+      this.burst(time + 0.12 + i * (0.07 + i * 0.012), 0.03, 'bandpass', 500 + Math.random() * 1600, 6, 1.5 - i * 0.13);
+    }
+  }
+
   playStall() {
     const time = this.ctx.currentTime + 0.008;
     [0, 0.09, 0.21].forEach((offset, i) => {
@@ -978,6 +988,16 @@
       switch (event.type) {
         case 'starter':
           this.startStarter(this.engine);
+          break;
+        case 'blown':
+          this.playBlown();
+          break;
+        case 'boxbreak':
+          this.playGrind();
+          this.playStall();
+          break;
+        case 'boxdead':
+          this.playGrind();
           break;
         case 'startergrind':
           this.playGrind();
@@ -1079,7 +1099,7 @@
     const idleness = 1 - smoothstep(p.idleRpm, p.idleRpm * 2.6, rpm);
     this.shuntTime += dt;
     const shunt = this.shuntTime < 0.6 ? 0.02 * Math.exp(-this.shuntTime / 0.09) * Math.sin(2 * Math.PI * 8 * this.shuntTime) : 0;
-    const voiceRpm = Math.max(200, rpm * (1 - shunt + g.jitter * (0.0015 + 0.009 * idleness * (1 - load))));
+    const voiceRpm = Math.max(200, rpm * (1 - shunt + g.jitter * (0.0015 + 0.009 * idleness * (1 - load) + 0.05 * (1 - (state.engineHealth ?? 1)))));
 
     const layers = g.layers;
     const rpms = g.layerRpms;

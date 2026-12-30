@@ -66,6 +66,7 @@ const el = {
   speedValue: $('speedValue'),
   gearValue: $('gearValue'),
   startBtn: $('startBtn'),
+  damage: $('damage'),
   ignBtn: $('ignBtn'),
   ignBtnLabel: $('ignBtnLabel'),
   ignBtnHint: $('ignBtnHint'),
@@ -616,6 +617,15 @@ function toggleIgnition() {
   withAudio(() => sim.setIgnition(true));
 }
 
+function syncDamage() {
+  const parts = [];
+  if (sim.engineHealth < 0.995) parts.push(`${t('damageEngine')} ${Math.round(sim.engineHealth * 100)} %`);
+  if (sim.boxHealth < 0.995) parts.push(`${t('damageBox')} ${Math.round(sim.boxHealth * 100)} %`);
+  if (sim.clutchTemp > 0.35) parts.push(`${t('damageClutch')} ${Math.round(sim.clutchTemp * 100)} %`);
+  el.damage.hidden = parts.length === 0;
+  setText(el.damage, parts.join(' · '));
+}
+
 function syncIgnition() {
   el.ignBtn.classList.toggle('on', sim.ignition);
   el.ignBtn.setAttribute('aria-pressed', String(sim.ignition));
@@ -727,6 +737,10 @@ function handleAppEvents(events) {
     if (event.type === 'deny') flashDeny();
     else if (event.type === 'grind' || event.type === 'needclutch') flashDeny('needClutch');
     else if (event.type === 'stall') showToast(t('stalled'), 2600);
+    else if (event.type === 'overrev') showToast(t('overRev'), 1800);
+    else if (event.type === 'blown' || event.type === 'enginedead') showToast(t('engineBlown'), 3600);
+    else if (event.type === 'boxbreak' || event.type === 'boxdead') showToast(t('boxBroken'), 3600);
+    else if (event.type === 'clutchburn') showToast(t('clutchBurnt'), 3000);
     else if (event.type === 'starterhot') showToast(t('starterHot'), 2600);
     else if (event.type === 'starterburnt' || event.type === 'starterdead') showToast(t('startBurntHint'), 3200);
     else if (event.type === 'chrono') {
@@ -1072,6 +1086,7 @@ function frame(now) {
 
   syncModes();
   syncIgnition();
+  syncDamage();
   sim.update(dt, { throttle, brake, clutch: rawClutch(), ...driveModes() });
   const simState = sim.getState();
   const events = sim.takeEvents();

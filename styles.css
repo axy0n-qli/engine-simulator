@@ -2043,3 +2043,6 @@ body.mobile .pedal-key { display: none; }
 
 body:not(.mobile) .trans-bar { bottom: auto; top: 76px; }
 body:not(.mobile) .btn-start-text strong { font-size: 14px; }
+
+.damage { position: absolute; z-index: 5; left: 50%; top: 40%; transform: translateX(-50%); max-width: 92%; padding: 6px 12px; font-size: 12px; font-weight: 700; text-align: center; color: #fff; background: rgba(150, 20, 20, 0.88); border-radius: 10px; pointer-events: none; }
+.damage[hidden] { display: none; }
