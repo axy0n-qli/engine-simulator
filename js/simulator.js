@@ -55,7 +55,9 @@
     this.torque = 0;
     this.power = 0;
     this.overrun = false;
-    this.coolant = 54;
+    this.coolant = 15 + Math.random() * 5;
+    this.coldStress = 0;
+    this.coldWarned = false;
     this.engineHealth = 1;
     this.boxHealth = 1;
     this.clutchTemp = 0;
@@ -144,7 +146,7 @@
     this.starting = true;
     this.starterHeld = true;
     this.crankProgress = 0;
-    const cold = 1 + clamp((80 - this.coolant) / 60, 0, 1) * 0.9;
+    const cold = 1 + clamp((75 - this.coolant) / 55, 0, 1) * 1.6;
     this.crankNeed = this.engine.audio.starter.crank * cold * (0.85 + Math.random() * 0.3);
     this.starterTime = 0;
     this.crankPhase = 0.999;
@@ -242,7 +244,7 @@
     this.events.push({ type: 'boxbreak' });
   }
 
-  breakEngine() {
+  breakEngine(cause = 'blown') {
     this.engineHealth = 0;
     this.engineBroken = true;
     this.engineOn = false;
@@ -251,7 +253,7 @@
     this.locked = false;
     this.motoring = false;
     this.rpm = 0;
-    this.events.push({ type: 'blown' });
+    this.events.push({ type: 'blown', cause });
   }
 
   updateWear(dt) {
@@ -284,6 +286,28 @@
     } else if (this.clutchBurnt && this.clutchTemp < 0.5) {
       this.clutchBurnt = false;
     }
+  }
+
+  updateColdStress(dt) {
+    const p = this.p;
+    const coldness = clamp((65 - this.coolant) / 45, 0, 1);
+    const revs = clamp((this.rpm / p.redline - 0.6) / 0.4, 0, 1);
+    const load = this.rpm / p.redline > 0.45 ? this.throttle * 0.25 : 0;
+    const intensity = this.engineOn ? coldness * Math.min(1.2, revs + load) : 0;
+    if (intensity <= 0) {
+      this.coldStress = Math.max(0, this.coldStress - dt * 0.02);
+      return;
+    }
+    const gain = (intensity * dt) / this.engine.audio.starter.coldSeconds;
+    this.coldStress += gain;
+    if (this.coldStress > 0.4) {
+      this.engineHealth = Math.max(0.05, this.engineHealth - gain * 0.6);
+      if (!this.coldWarned) {
+        this.coldWarned = true;
+        this.events.push({ type: 'coldwarning' });
+      }
+    }
+    if (this.coldStress >= 1) this.breakEngine(this.engine.audio.starter.coldFailure);
   }
 
   selectGear(gear, automatic = false) {
@@ -435,6 +459,7 @@
     this.autoShift(dt);
     this.updateStarter(dt);
     this.updateWear(dt);
+    this.updateColdStress(dt);
 
     if (this.starting) {
       const starter = this.engine.audio.starter;
@@ -771,8 +796,8 @@
   afterStep(dt) {
     const p = this.p;
     const load = this.engineOn ? this.throttle * (0.4 + 0.6 * (this.rpm / p.redline)) : 0;
-    const target = this.engineOn ? 86 + 9 * load : 24;
-    const tau = this.engineOn ? 13 : 90;
+    const target = this.engineOn ? 86 + 9 * load : 18;
+    const tau = this.engineOn ? 75 - 40 * load : 140;
     this.coolant += (target - this.coolant) * (1 - Math.exp(-dt / tau));
 
     if (this.chronoDone) {
@@ -805,6 +830,7 @@
       boxHealth: this.boxHealth,
       clutchTemp: this.clutchTemp,
       clutchBurnt: this.clutchBurnt,
+      coldStress: this.coldStress,
       clutchDead: this.clutchDead,
       starterHeat: this.starterHeat / this.engine.audio.starter.limit,
       starterBurnt: this.starterBurnt,
@@ -853,6 +879,7 @@
 
   function estimateZeroToHundred(engine) {
     const sim = new EngineSimulator(engine);
+    sim.coolant = 90;
     sim.engineOn = true;
     sim.rpm = engine.physics.idleRpm;
     sim.gear = 1;

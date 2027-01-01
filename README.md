@@ -22,6 +22,7 @@ Switch the ignition on, then hold the starter until the engine fires. A cold eng
 - On the H-pattern cars with manual clutch, shifting without the clutch grinds and eventually breaks the gearbox, unless the revs match.
 - Slipping the clutch hard with the throttle open overheats it; after about 7 seconds of continuous slip it starts to wear.
 - A destroyed clutch behaves like a pedal held down: the engine revs but no power reaches the wheels.
+- The engine starts cold (15–20 °C): it takes longer to start, and revving it hard before 60 °C can seize it or jam the valves, sooner on the more fragile engines.
 - Reset repairs the car.
 
 ## Controls

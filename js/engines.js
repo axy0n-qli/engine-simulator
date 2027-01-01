@@ -123,7 +123,7 @@
         pops: { rate: 11, level: 0.85, minRpm: 3000, flavor: 'rasp' },
         turbo: null,
         whine: 0.016,
-        starter: { pitch: 165, crankRate: 8.6, whine: 540, duration: 0.92, crank: 0.9, limit: 14 }
+        starter: { pitch: 165, crankRate: 8.6, whine: 540, duration: 0.92, crank: 0.9, limit: 14, coldSeconds: 12, coldFailure: 'seized' }
       }
     },
     {
@@ -252,7 +252,7 @@
         pops: { rate: 14, level: 1, minRpm: 3200, flavor: 'bang' },
         turbo: { bov: 0.6, level: 0.32 },
         whine: 0.02,
-        starter: { pitch: 140, crankRate: 8.2, whine: 610, duration: 0.96, crank: 1.2, limit: 12 }
+        starter: { pitch: 140, crankRate: 8.2, whine: 610, duration: 0.96, crank: 1.2, limit: 12, coldSeconds: 9, coldFailure: 'valves' }
       }
     },
     {
@@ -380,7 +380,7 @@
         pops: { rate: 9, level: 0.7, minRpm: 5600, flavor: 'crackle' },
         turbo: null,
         whine: 0.03,
-        starter: { pitch: 220, crankRate: 11, whine: 760, duration: 0.72, crank: 2.0, limit: 10 }
+        starter: { pitch: 220, crankRate: 11, whine: 760, duration: 0.72, crank: 2.0, limit: 10, coldSeconds: 7, coldFailure: 'seized' }
       }
     },
     {
@@ -522,7 +522,7 @@
         pops: { rate: 10, level: 0.8, minRpm: 9000, flavor: 'rasp' },
         turbo: null,
         whine: 0.022,
-        starter: { pitch: 200, crankRate: 12.5, whine: 820, duration: 0.6, crank: 1.5, limit: 8 }
+        starter: { pitch: 200, crankRate: 12.5, whine: 820, duration: 0.6, crank: 1.5, limit: 8, coldSeconds: 3.5, coldFailure: 'valves' }
       }
     },
     {
@@ -663,7 +663,7 @@
         turbo: { bov: 0.6, level: 0.45 },
         shiftBang: true,
         whine: 0.024,
-        starter: { pitch: 150, crankRate: 9.2, whine: 620, duration: 0.85, crank: 1.1, limit: 11 }
+        starter: { pitch: 150, crankRate: 9.2, whine: 620, duration: 0.85, crank: 1.1, limit: 11, coldSeconds: 6, coldFailure: 'valves' }
       }
     }
   ];
