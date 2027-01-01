@@ -622,6 +622,7 @@ function syncDamage() {
   if (sim.engineHealth < 0.995) parts.push(`${t('damageEngine')} ${Math.round(sim.engineHealth * 100)} %`);
   if (sim.boxHealth < 0.995) parts.push(`${t('damageBox')} ${Math.round(sim.boxHealth * 100)} %`);
   if (sim.clutchTemp > 0.35) parts.push(`${t('damageClutch')} ${Math.round(sim.clutchTemp * 100)} %`);
+  if (sim.clutchHealth < 0.995) parts.push(`${t('damageClutchWear')} ${Math.round(sim.clutchHealth * 100)} %`);
   el.damage.hidden = parts.length === 0;
   setText(el.damage, parts.join(' · '));
 }
@@ -740,6 +741,7 @@ function handleAppEvents(events) {
     else if (event.type === 'overrev') showToast(t('overRev'), 1800);
     else if (event.type === 'blown' || event.type === 'enginedead') showToast(t('engineBlown'), 3600);
     else if (event.type === 'boxbreak' || event.type === 'boxdead') showToast(t('boxBroken'), 3600);
+    else if (event.type === 'clutchdead') showToast(t('clutchDead'), 3600);
     else if (event.type === 'clutchburn') showToast(t('clutchBurnt'), 3000);
     else if (event.type === 'starterhot') showToast(t('starterHot'), 2600);
     else if (event.type === 'starterburnt' || event.type === 'starterdead') showToast(t('startBurntHint'), 3200);

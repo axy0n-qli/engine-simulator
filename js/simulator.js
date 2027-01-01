@@ -62,6 +62,8 @@
     this.engineBroken = false;
     this.boxBroken = false;
     this.clutchBurnt = false;
+    this.clutchHealth = 1;
+    this.clutchDead = false;
     this.overRevving = false;
     this.starterHeld = false;
     this.starterHeat = 0;
@@ -266,6 +268,13 @@
     const slipping = this.engineOn && this.gear > 0 && !this.locked && this.shiftTimer <= 0 && (!this.manualClutch || this.clutch > 0.25);
     const slip = slipping ? Math.abs(this.rpm - this.rpmFromSpeed(this.speed, this.gear)) / p.redline : 0;
     this.clutchTemp = clamp(this.clutchTemp + dt * (this.throttle * slip * 0.3 - 0.04), 0, 1);
+    const wear = slipping ? this.throttle * slip * 0.08 + (this.clutchBurnt ? this.throttle * 0.2 : 0) : 0;
+    this.clutchHealth = Math.max(0, this.clutchHealth - dt * wear);
+    if (!this.clutchDead && this.clutchHealth <= 0) {
+      this.clutchDead = true;
+      this.locked = false;
+      this.events.push({ type: 'clutchdead' });
+    }
     if (!this.clutchBurnt && this.clutchTemp >= 1) {
       this.clutchBurnt = true;
       this.events.push({ type: 'clutchburn' });
@@ -407,7 +416,7 @@
     this.auto = Boolean(input.auto);
     this.manualClutch = Boolean(input.manualClutch) && !this.auto;
     const depth = this.manualClutch ? clamp(Number(input.clutch) || 0, 0, 1) : 0;
-    this.clutchDown = depth >= 0.8;
+    this.clutchDown = this.clutchDead || depth >= 0.8;
     if (this.clutchDown) this.stalled = false;
     if (!this.manualClutch) {
       this.clutch = 1;
@@ -417,7 +426,7 @@
       this.clutch = target < this.clutch ? Math.max(target, this.clutch - dt / 0.08) : Math.min(target, this.clutch + dt / releaseTime);
     }
     const manual = this.manualClutch;
-    const free = manual && this.clutch <= 0.25;
+    const free = this.clutchDead || (manual && this.clutch <= 0.25);
     const released = manual && depth < 0.05;
     this.releasedTime = released && this.gear > 0 && this.shiftTimer <= 0 && !this.locked ? this.releasedTime + dt : 0;
     this.autoShift(dt);
@@ -792,6 +801,7 @@
       boxHealth: this.boxHealth,
       clutchTemp: this.clutchTemp,
       clutchBurnt: this.clutchBurnt,
+      clutchDead: this.clutchDead,
       starterHeat: this.starterHeat / this.engine.audio.starter.limit,
       starterBurnt: this.starterBurnt,
       ignition: this.ignition,
