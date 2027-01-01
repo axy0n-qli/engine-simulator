@@ -63,6 +63,7 @@
     this.boxBroken = false;
     this.clutchBurnt = false;
     this.clutchHealth = 1;
+    this.slipDuration = 0;
     this.clutchDead = false;
     this.overRevving = false;
     this.starterHeld = false;
@@ -265,10 +266,12 @@
     } else if (excess < -0.06) {
       this.overRevving = false;
     }
-    const slipping = this.engineOn && this.gear > 0 && !this.locked && this.shiftTimer <= 0 && (!this.manualClutch || this.clutch > 0.25);
+    const slipping = this.engineOn && this.gear > 0 && !this.locked && this.shiftTimer <= 0 && (!this.manualClutch || this.clutch > 0.4);
     const slip = slipping ? Math.abs(this.rpm - this.rpmFromSpeed(this.speed, this.gear)) / p.redline : 0;
     this.clutchTemp = clamp(this.clutchTemp + dt * (this.throttle * slip * 0.3 - 0.04), 0, 1);
-    const wear = slipping ? this.throttle * slip * 0.08 + (this.clutchBurnt ? this.throttle * 0.2 : 0) : 0;
+    const abusing = slipping && this.throttle > 0.05 && slip > 0.03;
+    this.slipDuration = abusing ? this.slipDuration + dt : Math.max(0, this.slipDuration - dt * 2);
+    const wear = abusing && this.slipDuration > 7 ? this.throttle * (0.06 + slip * 0.08 + (this.clutchBurnt ? 0.06 : 0)) : 0;
     this.clutchHealth = Math.max(0, this.clutchHealth - dt * wear);
     if (!this.clutchDead && this.clutchHealth <= 0) {
       this.clutchDead = true;
@@ -422,11 +425,11 @@
       this.clutch = 1;
     } else {
       let target = 1 - depth;
-      const releaseTime = 0.06;
+      const releaseTime = 0.025;
       this.clutch = target < this.clutch ? Math.max(target, this.clutch - dt / 0.08) : Math.min(target, this.clutch + dt / releaseTime);
     }
     const manual = this.manualClutch;
-    const free = this.clutchDead || (manual && this.clutch <= 0.25);
+    const free = this.clutchDead || (manual && this.clutch <= 0.4);
     const released = manual && depth < 0.05;
     this.releasedTime = released && this.gear > 0 && this.shiftTimer <= 0 && !this.locked ? this.releasedTime + dt : 0;
     this.autoShift(dt);
@@ -591,7 +594,7 @@
         this.releasedTime = 0;
       }
       if (!this.locked && manual) {
-        const bite = clamp((this.clutch - 0.25) / 0.65, 0, 1);
+        const bite = clamp((this.clutch - 0.4) / 0.4, 0, 1);
         if (!this.peakTorque) this.peakTorque = Math.max(...Array.from({ length: 41 }, (_, i) => torqueAt(this.engine, p.idleRpm + (i / 40) * (p.redline - p.idleRpm))));
         const peak = this.peakTorque;
         const combustion = this.rpm < p.redline ? this.throttle * torqueAt(this.engine, this.rpm) * this.boostFactor() : 0;
@@ -599,8 +602,9 @@
         const drag = (1 - this.throttle) * friction * clamp((this.rpm - p.idleRpm) / 500, 0, 1);
         const slip = this.rpm - wheelRpm;
         const demand = this.throttle * torqueAt(this.engine, Math.min(this.rpm, p.redline - 1)) * this.boostFactor();
-        driveTorque = bite * bite * Math.max(peak * 1.6, demand * 1.8) * clamp(slip / 250, -1, 1);
+        driveTorque = bite * bite * Math.max(peak * 3, demand * 3) * clamp(slip / 250, -1, 1);
         this.rpm += ((combustion + governor - drag - driveTorque) / peak) * 9000 * dt;
+        if (bite > 0 && slip * (this.rpm - wheelRpm) < 0) this.rpm = wheelRpm;
         this.rpm = Math.min(this.rpm, Math.max(p.redline + 120, wheelRpm));
         if (bite > 0.05 && this.rpm < p.idleRpm * 0.6) {
           this.stall();
@@ -667,7 +671,7 @@
       }
     }
 
-    this.takeUp = Math.min(1, this.takeUp + dt / 0.3);
+    this.takeUp = Math.min(1, this.takeUp + dt / 0.06);
     if (this.clutchBurnt && !this.locked && driveTorque > 0) driveTorque *= 0.3;
     else if (this.clutchBurnt && driveTorque > 0) driveTorque *= 0.45;
     if (driveTorque > 0) driveTorque *= 0.2 + 0.8 * this.takeUp;
@@ -834,7 +838,7 @@
       wheelspin: this.wheelspin,
       slip: this.slip,
       locked: this.locked,
-      clutchSlip: this.engineOn && this.gear > 0 && !this.locked && (this.manualClutch ? this.clutch > 0.25 && this.shiftTimer <= 0 : this.shiftTimer <= 0 || Boolean(p.manual)),
+      clutchSlip: this.engineOn && this.gear > 0 && !this.locked && (this.manualClutch ? this.clutch > 0.4 && this.shiftTimer <= 0 : this.shiftTimer <= 0 || Boolean(p.manual)),
       coolant: this.coolant,
       chrono: this.chrono,
       chronoDone: this.chronoDone,

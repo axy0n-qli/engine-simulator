@@ -20,7 +20,7 @@ Switch the ignition on, then hold the starter until the engine fires. A cold eng
 
 - Downshifting too early over-revs the engine: it loses power, then blows.
 - On the H-pattern cars with manual clutch, shifting without the clutch grinds and eventually breaks the gearbox, unless the revs match.
-- Slipping the clutch hard with the throttle open overheats it.
+- Slipping the clutch hard with the throttle open overheats it; after about 7 seconds of continuous slip it starts to wear.
 - A destroyed clutch behaves like a pedal held down: the engine revs but no power reaches the wheels.
 - Reset repairs the car.
 
