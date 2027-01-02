@@ -57,6 +57,7 @@
     this.overrun = false;
     this.coolant = 15 + Math.random() * 5;
     this.coldStress = 0;
+    this.arcade = false;
     this.coldWarned = false;
     this.engineHealth = 1;
     this.boxHealth = 1;
@@ -95,7 +96,30 @@
     this.events.push({ type: 'starteroff' });
   }
 
+  setArcade(on) {
+    if (on === this.arcade) return;
+    this.arcade = on;
+    if (!on) return;
+    this.engineHealth = 1;
+    this.boxHealth = 1;
+    this.clutchHealth = 1;
+    this.clutchTemp = 0;
+    this.slipDuration = 0;
+    this.coldStress = 0;
+    this.coldWarned = false;
+    this.engineBroken = false;
+    this.boxBroken = false;
+    this.clutchBurnt = false;
+    this.clutchDead = false;
+    this.overRevving = false;
+    this.starterHeat = 0;
+    this.starterBurnt = false;
+    this.starterWarned = false;
+    if (this.starting) this.crankNeed = 2;
+  }
+
   updateStarter(dt) {
+    if (this.arcade) return;
     const limit = this.engine.audio.starter.limit;
     const overrun = this.starterHeld && this.engineOn;
     this.overrunTime = overrun ? this.overrunTime + dt : 0;
@@ -147,7 +171,7 @@
     this.starterHeld = true;
     this.crankProgress = 0;
     const cold = 1 + clamp((75 - this.coolant) / 55, 0, 1) * 1.6;
-    this.crankNeed = this.engine.audio.starter.crank * cold * (0.85 + Math.random() * 0.3);
+    this.crankNeed = this.arcade ? 2 : this.engine.audio.starter.crank * cold * (0.85 + Math.random() * 0.3);
     this.starterTime = 0;
     this.crankPhase = 0.999;
     this.limiterCut = false;
@@ -257,6 +281,7 @@
   }
 
   updateWear(dt) {
+    if (this.arcade) return;
     const p = this.p;
     const turning = this.engineOn || this.motoring;
     const excess = turning ? this.rpm / p.redline - 1.06 : -1;
@@ -289,6 +314,7 @@
   }
 
   updateColdStress(dt) {
+    if (this.arcade) return;
     const p = this.p;
     const coldness = clamp((65 - this.coolant) / 45, 0, 1);
     const revs = clamp((this.rpm / p.redline - 0.6) / 0.4, 0, 1);
@@ -431,6 +457,7 @@
   }
 
   update(dt, input) {
+    this.setArcade(Boolean(input.arcade));
     const p = this.p;
     dt = clamp(dt, 0.0005, 0.05);
     const throttleRaw = clamp(input.throttle || 0, 0, 1);
@@ -441,7 +468,7 @@
     if (throttleRaw === 0 && this.throttle < 0.005) this.throttle = 0;
     if (brakeRaw === 0 && this.brake < 0.005) this.brake = 0;
     this.auto = Boolean(input.auto);
-    this.manualClutch = Boolean(input.manualClutch) && !this.auto;
+    this.manualClutch = Boolean(input.manualClutch) && !this.auto && !this.arcade;
     const depth = this.manualClutch ? clamp(Number(input.clutch) || 0, 0, 1) : 0;
     this.clutchDown = this.clutchDead || depth >= 0.8;
     if (this.clutchDown) this.stalled = false;
@@ -794,6 +821,7 @@
   }
 
   afterStep(dt) {
+    if (this.arcade) this.rpm = Math.min(this.rpm, this.p.redline + 120);
     const p = this.p;
     const load = this.engineOn ? this.throttle * (0.4 + 0.6 * (this.rpm / p.redline)) : 0;
     const target = this.engineOn ? 86 + 9 * load : 18;

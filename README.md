@@ -16,6 +16,11 @@ Then open <http://localhost:5173>. Use `npm run lan` to reach it from a phone on
 
 Switch the ignition on, then hold the starter until the engine fires. A cold engine takes longer; holding too long burns the starter, which Reset repairs. Cutting the ignition while rolling in gear leaves only the gearbox audible; switching it back on restarts it.
 
+## Modes
+
+- **Simulation** (default): clutch, cold engine, starter wear and mechanical damage.
+- **Arcade** (`V`): no clutch, nothing breaks, and the starter fires in 2 seconds.
+
 ## Damage
 
 - Downshifting too early over-revs the engine: it loses power, then blows.

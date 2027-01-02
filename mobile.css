@@ -198,3 +198,5 @@ body.mobile .scene-panel { min-height: 0; }
 @media (max-width: 720px) {
   body.mobile .trans-bar { top: auto; bottom: 6px; }
 }
+body.mobile .trans-bar { gap: 3px; }
+body.mobile .mode-btn { min-height: 26px; }

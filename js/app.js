@@ -70,6 +70,7 @@ const el = {
   ignBtn: $('ignBtn'),
   ignBtnLabel: $('ignBtnLabel'),
   ignBtnHint: $('ignBtnHint'),
+  styleBtn: $('styleBtn'),
   transBtn: $('transBtn'),
   clutchBtn: $('clutchBtn'),
   clutchPedal: $('clutchPedal'),
@@ -205,9 +206,11 @@ function clearInputs() {
 }
 
 function driveModes() {
+  const arcade = store.style === 'arcade';
   return {
+    arcade,
     auto: store.transmission === 'auto',
-    manualClutch: store.transmission !== 'auto' && store.clutch === 'manual'
+    manualClutch: !arcade && store.transmission !== 'auto' && store.clutch === 'manual'
   };
 }
 
@@ -239,13 +242,15 @@ function bindClutchTravel(button) {
 }
 
 function syncModes() {
-  const { auto, manualClutch } = driveModes();
+  const { arcade, auto, manualClutch } = driveModes();
+  el.body.classList.toggle('arcade', arcade);
+  setText(el.styleBtn, t(arcade ? 'styleArcade' : 'styleSim') + (el.body.classList.contains('mobile') ? '' : ' · V'));
   el.body.classList.toggle('trans-auto', auto);
   el.body.classList.toggle('clutch-manual', manualClutch);
   const keyHint = key => (el.body.classList.contains('mobile') ? '' : ` · ${key}`);
   setText(el.transBtn, t(auto ? 'transAuto' : 'transManual') + keyHint('T'));
   setText(el.clutchBtn, t(manualClutch ? 'clutchManual' : 'clutchAuto') + keyHint('B'));
-  el.clutchBtn.hidden = auto;
+  el.clutchBtn.hidden = auto || arcade;
   const depth = manualClutch ? rawClutch() : 0;
   el.clutchPedal.classList.toggle('pressed', depth > 0);
   el.clutchPedal.style.setProperty('--press', String(depth));
@@ -567,6 +572,8 @@ function pressStarter(id = 'api') {
   starterHolds.add(id);
   if (!first) return;
   withAudio(() => {
+    sim.setArcade(driveModes().arcade);
+    if (sim.arcade) sim.setIgnition(true);
     if (starterHolds.size > 0) sim.startEngine();
   });
 }
@@ -618,6 +625,10 @@ function toggleIgnition() {
 }
 
 function syncDamage() {
+  if (driveModes().arcade) {
+    el.damage.hidden = true;
+    return;
+  }
   const parts = [];
   if (sim.engineHealth < 0.995) parts.push(`${t('damageEngine')} ${Math.round(sim.engineHealth * 100)} %`);
   if (sim.boxHealth < 0.995) parts.push(`${t('damageBox')} ${Math.round(sim.boxHealth * 100)} %`);
@@ -865,6 +876,9 @@ function bindEvents() {
         sim.shiftUp();
         resumeAudio();
         break;
+      case 'KeyV':
+        if (!event.repeat) toggleStore('style', 'sim', 'arcade');
+        break;
       case 'KeyT':
         if (!event.repeat) toggleStore('transmission', 'manual', 'auto');
         break;
@@ -969,6 +983,7 @@ function bindEvents() {
     resumeAudio();
   });
 
+  el.styleBtn.addEventListener('click', () => toggleStore('style', 'sim', 'arcade'));
   el.transBtn.addEventListener('click', () => toggleStore('transmission', 'manual', 'auto'));
   el.clutchBtn.addEventListener('click', () => toggleStore('clutch', 'auto', 'manual'));
   document.addEventListener('pointerdown', event => {
